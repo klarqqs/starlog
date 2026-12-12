@@ -25,7 +25,10 @@ export function WebsitesDataTable({
   const { user } = useLoginQuery();
   const queryResult = useUserWebsitesQuery(
     { userId: userId || user?.id, teamId },
-    includeIds ? { pageSize: 100 } : undefined,
+    {
+      ...(includeIds ? { pageSize: 100 } : {}),
+      ...(includeIds && !teamId ? { includeTeams: "1" } : {}),
+    },
   );
   const rows = (queryResult.data?.data ?? []).filter((row: { id: string; kind?: string }) => {
     if (includeIds && !includeIds.includes(row.id)) return false;

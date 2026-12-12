@@ -28,8 +28,8 @@ export function OverviewPage() {
 
   return (
     <PageBody>
-      <Column margin="2" gap="4">
-        <PageHeader title="Overview">
+      <Column gap="2" className="stellog-overview-page">
+        <PageHeader title="Overview" description="Requests, pageviews, and errors for your projects." showBorder={false} compact>
           <DateFilter value={value} onChange={setValue} showAllTime={false} />
         </PageHeader>
         {empty && !isLoading ? (

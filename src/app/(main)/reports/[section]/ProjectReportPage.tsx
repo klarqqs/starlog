@@ -19,9 +19,13 @@ import { reportLabel } from '@/stellog/project-nav';
 import type { ReportRow } from '@/stellog/project-reports';
 import type { MetricRow } from '@/stellog/project-traffic';
 import { CompareProjects } from './CompareProjects';
+import { EventsBoard } from './EventsBoard';
+import { RealtimeBoard } from './RealtimeBoard';
 
 export function ProjectReportPage({ section }: { section: string }) {
   if (section === 'compare') return <CompareProjects />;
+  if (section === 'events') return <EventsBoard />;
+  if (section === 'realtime') return <RealtimeBoard />;
   return <ReportSection section={section} />;
 }
 
@@ -31,7 +35,7 @@ function ReportSection({ section }: { section: string }) {
   return (
     <PageBody>
       <Column margin="2" gap="6">
-        <PageHeader title={reportLabel(section)}>
+        <PageHeader title={reportLabel(section)} showBorder={false}>
           <DateFilter value={value} onChange={setValue} showAllTime={false} />
         </PageHeader>
         <LoadingPanel data={data} isLoading={isLoading && !data} error={error} minHeight="240px">
@@ -55,35 +59,13 @@ function ReportBody({
   lists?: Record<string, MetricRow[]>;
   stats?: Record<string, number | null>;
 }) {
-  if (section === 'events') return <Events rows={rows} total={stats?.total ?? 0} />;
   if (section === 'sessions') return <Sessions rows={rows} />;
   if (section === 'breakdown') return <Breakdown lists={lists} />;
   if (section === 'utm') return <Utm rows={rows} />;
   if (section === 'attribution') return <Attribution rows={rows} />;
-  if (section === 'realtime')
-    return <Realtime visitors={stats?.visitors ?? 0} pages={lists?.path} />;
   if (section === 'performance') return <Performance stats={stats} />;
   if (section === 'errors') return <Errors rows={rows} />;
   return <Saved rows={rows} />;
-}
-
-function Events({ rows, total }: { rows: ReportRow[]; total: number }) {
-  const { t, labels } = useMessages();
-  return (
-    <Column gap="3">
-      <MetricsBar>
-        <MetricCard label={t(labels.events)} value={total} formatValue={formatLongNumber} />
-      </MetricsBar>
-      <Panel>
-        <MetricList
-          title={t(labels.events)}
-          type="event"
-          metric={t(labels.events)}
-          rows={rows.map(row => ({ x: String(row.name), y: Number(row.count) || 0 }))}
-        />
-      </Panel>
-    </Column>
-  );
 }
 
 function Sessions({ rows }: { rows: ReportRow[] }) {
@@ -202,26 +184,6 @@ function Attribution({ rows }: { rows: ReportRow[] }) {
         rows={rows.map(row => ({ x: String(row.source), y: Number(row.visitors) || 0 }))}
       />
     </Panel>
-  );
-}
-
-function Realtime({ visitors, pages }: { visitors: number; pages?: MetricRow[] }) {
-  const { t, labels } = useMessages();
-  return (
-    <Column gap="3">
-      <MetricsBar>
-        <MetricCard label={t(labels.visitors)} value={visitors} formatValue={formatLongNumber} />
-      </MetricsBar>
-      <Panel>
-        <Heading size="2xl">{t(labels.pages)}</Heading>
-        <MetricList
-          title={t(labels.path)}
-          type="path"
-          metric={t(labels.visitors)}
-          rows={pages ?? []}
-        />
-      </Panel>
-    </Column>
   );
 }
 

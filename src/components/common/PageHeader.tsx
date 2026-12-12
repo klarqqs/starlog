@@ -11,6 +11,7 @@ export function PageHeader({
   mark,
   showBorder = true,
   titleHref,
+  compact = false,
   children,
 }: {
   title: string;
@@ -22,6 +23,8 @@ export function PageHeader({
   mark?: ReactNode;
   showBorder?: boolean;
   titleHref?: string;
+  /** Matches the Realtime and Events gap under the title. */
+  compact?: boolean;
   allowEdit?: boolean;
   className?: string;
   children?: ReactNode;
@@ -29,8 +32,10 @@ export function PageHeader({
   return (
     <Grid
       columns={{ base: '1fr', md: '1fr 1fr' }}
-      paddingY="6"
-      marginBottom="6"
+      className={compact ? 'stellog-page-head' : undefined}
+      paddingTop="6"
+      paddingBottom={compact ? '0' : '6'}
+      marginBottom={compact ? undefined : '6'}
       border={showBorder ? 'bottom' : undefined}
     >
       <Row alignItems="center" gap="3">

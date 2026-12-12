@@ -17,7 +17,14 @@ const tenantMetricsSchema = z
     requests: z.number().int(),
     ...latencyFields,
     series: z.array(z.object({ x: z.string(), y: z.number().int() })),
-    routes: z.array(z.object({ route: z.string(), requests: z.number().int(), ...latencyFields })),
+    routes: z.array(
+      z.object({
+        route: z.string(),
+        requests: z.number().int(),
+        errors: z.number().int(),
+        ...latencyFields,
+      }),
+    ),
     statuses: z.array(
       z.object({
         statusCode: z.number().int(),

@@ -38,6 +38,8 @@ async function findUser(criteria: Prisma.UserFindUniqueArgs, options: GetUserOpt
     select: {
       id: true,
       username: true,
+      displayName: true,
+      logoUrl: true,
       password: includePassword,
       role: true,
       createdAt: true,
@@ -112,6 +114,8 @@ export async function updateUser(userId: string, data: Prisma.UserUpdateInput) {
     select: {
       id: true,
       username: true,
+      displayName: true,
+      logoUrl: true,
       role: true,
       createdAt: true,
     },

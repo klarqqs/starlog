@@ -9,7 +9,7 @@ import { createUser, getUserByUsername } from '@/queries/prisma';
 export async function POST(request: Request) {
   const schema = z.object({
     username: z.string().min(3).max(255),
-    password: z.string().min(8).max(255),
+    password: z.string().min(10, 'At least 10 characters.').max(255),
   });
   const { body, error } = await parseRequest(request, schema, { skipAuth: true });
   if (error) return error();

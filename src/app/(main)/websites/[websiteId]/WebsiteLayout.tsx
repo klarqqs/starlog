@@ -9,8 +9,10 @@ export function WebsiteLayout({ websiteId, children }: { websiteId: string; chil
   return (
     <WebsiteProvider websiteId={websiteId}>
       <PageBody gap>
-        <WebsiteHeader showActions />
-        <Column>{children}</Column>
+        <div className="stellog-website">
+          <WebsiteHeader showActions />
+          <Column>{children}</Column>
+        </div>
       </PageBody>
     </WebsiteProvider>
   );

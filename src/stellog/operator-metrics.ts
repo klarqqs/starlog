@@ -123,7 +123,7 @@ export async function apiStatsFor(
     `
     select website_id as "websiteId",
       coalesce(sum(request_count), 0)::int as requests,
-      coalesce(sum(case when status_code >= 500 then request_count else 0 end), 0)::int as errors,
+      coalesce(sum(case when status_code >= 400 then request_count else 0 end), 0)::int as errors,
       coalesce(sum(latency_count), 0)::int as "latencyCount",
       ${columns}
     from ${table}
@@ -156,6 +156,76 @@ export async function apiStatsFor(
 
 function asStatus(value: string): EnrollmentStatus {
   return value === 'pending' ? 'pending' : 'active';
+}
+
+/** Last 14 daily points for each project. API requests when the project has any, otherwise pageviews. */
+export async function readProjectSparks(
+  projects: Array<{ id: string; websiteIds: string[] }>,
+  end: Date,
+  days = 14,
+): Promise<Record<string, number[]>> {
+  const keys = sparkDays(end, days);
+  const empty = Object.fromEntries(projects.map(project => [project.id, keys.map(() => 0)]));
+  const ids = [...new Set(projects.flatMap(project => project.websiteIds))];
+  if (ids.length === 0 || keys.length === 0) return empty;
+  const start = new Date(`${keys[0]}T00:00:00.000Z`);
+  const [apiRows, viewRows] = await Promise.all([
+    prisma.rawQuery(
+      `
+      select website_id as "websiteId",
+        to_char(bucket_start at time zone 'utc', 'YYYY-MM-DD') as day,
+        coalesce(sum(request_count), 0)::int as requests
+      from api_metric_day
+      where website_id = any({{websiteIds}}::uuid[])
+        and bucket_start >= {{start}} and bucket_start <= {{end}}
+      group by 1, 2
+      `,
+      { websiteIds: ids, start, end },
+      'projectSparkRequests',
+    ),
+    prisma.rawQuery(
+      `
+      select website_id as "websiteId",
+        to_char(created_at at time zone 'utc', 'YYYY-MM-DD') as day,
+        count(*)::int as pageviews
+      from website_event
+      where event_type = 1
+        and website_id = any({{websiteIds}}::uuid[])
+        and created_at >= {{start}} and created_at <= {{end}}
+      group by 1, 2
+      `,
+      { websiteIds: ids, start, end },
+      'projectSparkViews',
+    ),
+  ]);
+  const requests = new Map<string, number>();
+  const views = new Map<string, number>();
+  for (const row of apiRows as Array<{ websiteId: string; day: string; requests: number }>) {
+    requests.set(`${row.websiteId}:${row.day}`, Number(row.requests));
+  }
+  for (const row of viewRows as Array<{ websiteId: string; day: string; pageviews: number }>) {
+    views.set(`${row.websiteId}:${row.day}`, Number(row.pageviews));
+  }
+  return Object.fromEntries(
+    projects.map(project => {
+      const sum = (source: Map<string, number>, day: string) =>
+        project.websiteIds.reduce((total, websiteId) => total + (source.get(`${websiteId}:${day}`) ?? 0), 0);
+      const requestSeries = keys.map(day => sum(requests, day));
+      const viewSeries = keys.map(day => sum(views, day));
+      return [project.id, requestSeries.some(value => value > 0) ? requestSeries : viewSeries];
+    }),
+  );
+}
+
+function sparkDays(end: Date, days: number) {
+  const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()));
+  const keys: string[] = [];
+  for (let index = days - 1; index >= 0; index -= 1) {
+    const day = new Date(last);
+    day.setUTCDate(last.getUTCDate() - index);
+    keys.push(day.toISOString().slice(0, 10));
+  }
+  return keys;
 }
 
 export type UsagePoint = { t: string; site: number; visitors: number; api: number };

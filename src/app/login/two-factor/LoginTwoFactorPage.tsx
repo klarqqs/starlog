@@ -142,7 +142,7 @@ export function LoginTwoFactorPage() {
           </FormButtons>
         </Form>
 
-        <Button variant="quiet" onPress={() => setUseBackup(v => !v)}>
+        <Button variant="quiet" className="stellog-auth-link" onPress={() => setUseBackup(v => !v)}>
           {useBackup ? t(labels.twoFactorLogin) : t(labels.twoFactorUseBackup)}
         </Button>
       </Column>

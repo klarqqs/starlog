@@ -1,10 +1,10 @@
 'use client';
-import { Column, Grid, Row, Text } from '@umami/react-zen';
+import { Text } from '@umami/react-zen';
 import Script from 'next/script';
-import { useEffect } from 'react';
-import { MobileNav } from '@/app/(main)/MobileNav';
+import { useEffect, useState, type ReactNode } from 'react';
 import { SideNav } from '@/app/(main)/SideNav';
 import { TopNav } from '@/app/(main)/TopNav';
+import { PanelLeft } from '@/components/icons';
 import {
   useConfig,
   useLoginQuery,
@@ -40,10 +40,7 @@ export function App({ children }) {
       const portal = document.querySelector('nextjs-portal');
       const badge = portal?.shadowRoot?.querySelector('#devtools-indicator') as HTMLElement | null;
       if (!badge) return;
-      badge.style.top = 'auto';
-      badge.style.left = 'auto';
-      badge.style.right = '20px';
-      badge.style.bottom = '20px';
+      badge.style.display = 'none';
     };
     move();
     const timer = window.setInterval(move, 400);
@@ -52,7 +49,7 @@ export function App({ children }) {
       window.clearInterval(timer);
       window.clearTimeout(stop);
     };
-  }, []);
+  }, [config.demoMode]);
 
   useEffect(() => {
     if (teamId) {
@@ -105,18 +102,8 @@ export function App({ children }) {
 
   if (isBlockedTeam) {
     return (
-      <Grid
-        columns={{ base: '1fr', lg: 'auto 1fr' }}
-        rows={{ base: 'auto 1fr', lg: '1fr' }}
-        height="screen"
-      >
-        <Row display={{ base: 'flex', lg: 'none' }} alignItems="center" gap padding="3">
-          <MobileNav />
-        </Row>
-        <Column display={{ base: 'none', lg: 'flex' }} minHeight="0" style={{ overflow: 'hidden' }}>
-          <SideNav />
-        </Column>
-        <Column alignItems="center" justifyContent="center" padding="6" textAlign="center" gap="2">
+      <Shell>
+        <div className="stellog-blocked">
           <Text size="lg" weight="bold">
             This team is temporarily unavailable.
           </Text>
@@ -124,34 +111,16 @@ export function App({ children }) {
             This team&apos;s subscription payment is overdue. Please contact the team owner to
             restore access.
           </Text>
-        </Column>
-      </Grid>
+        </div>
+      </Shell>
     );
   }
 
   return (
-    <Grid
-      className="stellog-app"
-      columns={{ base: '1fr', lg: 'auto 1fr' }}
-      rows={{ base: 'auto 1fr', lg: '1fr' }}
-      height="screen"
-    >
-      <Row display={{ base: 'flex', lg: 'none' }} alignItems="center" gap padding="3">
-        <MobileNav />
-      </Row>
-      <Column display={{ base: 'none', lg: 'flex' }} minHeight="0" style={{ overflow: 'hidden' }}>
-        <SideNav />
-      </Column>
-      <Column overflowX="hidden" minHeight="0" position="relative">
-        <TopNav />
-        <Column
-          alignItems="center"
-          aria-hidden={accessBlocked || undefined}
-          style={accessBlocked ? { pointerEvents: 'none' } : undefined}
-        >
-          {children}
-        </Column>
-      </Column>
+    <Shell className="stellog-app">
+      <div aria-hidden={accessBlocked || undefined} style={accessBlocked ? { pointerEvents: 'none' } : undefined}>
+        {children}
+      </div>
       {needsTwoFactorSetup && <TwoFactorSetupModal required={true} />}
       {passwordChangeRequired && !needsTwoFactorSetup && <PasswordChangeRequiredModal />}
       <UpdateNotice user={user} config={config} />
@@ -176,6 +145,33 @@ export function App({ children }) {
           src={`${process.env.basePath || ''}/recorder.js`}
         />
       )}
-    </Grid>
+    </Shell>
+  );
+}
+
+function Shell({ children, className }: { children: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useNavigation();
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  return (
+    <div className={className ? `stellog-shell ${className}` : 'stellog-shell'}>
+      <SideNav drawer={open} onNavigate={() => setOpen(false)} />
+      {open && (
+        <button type="button" className="stellog-scrim" aria-label="Close menu" onClick={() => setOpen(false)} />
+      )}
+      <div className="stellog-main">
+        <div className="stellog-mobile-bar">
+          <button type="button" className="stellog-menu" aria-label="Open menu" onClick={() => setOpen(true)}>
+            <PanelLeft size={16} />
+          </button>
+        </div>
+        <TopNav />
+        {children}
+      </div>
+    </div>
   );
 }

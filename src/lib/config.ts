@@ -11,6 +11,8 @@ export type Config = {
   trackerScriptName?: string;
   updatesDisabled: boolean;
   demoMode: boolean;
+  /** Public origin for snippets. Localhost is only used when the app is actually local. */
+  publicUrl?: string;
 };
 
 /**
@@ -29,5 +31,6 @@ export function getConfig(): Config {
     trackerScriptName: process.env.TRACKER_SCRIPT_NAME,
     updatesDisabled: !!process.env.DISABLE_UPDATES,
     demoMode: process.env.STELLOG_DEMO_MODE === '1',
+    publicUrl: process.env.APP_URL || process.env.PUBLIC_URL || '',
   };
 }

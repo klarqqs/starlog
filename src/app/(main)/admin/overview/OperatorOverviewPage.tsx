@@ -54,6 +54,7 @@ export function OperatorOverviewPage() {
 
   const projectsQuery = useQuery({
     queryKey: ['operator-overview', startAt, endAt],
+    refetchInterval: 60_000,
     queryFn: () =>
       get('/admin/projects', {
         startAt,
@@ -73,8 +74,8 @@ export function OperatorOverviewPage() {
     selected === '0day' ? curveDay(series, dateRange.startDate, dateRange.endDate) : series;
 
   return (
-    <Column gap="4" className="stellog-overview-page">
-      <PageHeader title="Overview">
+    <Column gap="2" className="stellog-overview-page">
+      <PageHeader title="Overview" description="Requests, pageviews, and errors across all projects." showBorder={false} compact>
         <DateFilter
           value={dateRange.value}
           onChange={value => {

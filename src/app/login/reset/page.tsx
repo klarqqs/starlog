@@ -24,7 +24,7 @@ function ResetForm() {
     <>
       <AuthBar
         action={
-          <Link href="/login" style={authLinkStyle}>
+          <Link href="/login" className="stellog-auth-link" style={authLinkStyle}>
             Sign in
           </Link>
         }
@@ -42,7 +42,7 @@ function ResetForm() {
         </FormButtons>
       </Form>
       {done && <Text>{done}</Text>}
-      <Link href="/login" style={authLinkStyle}>
+      <Link href="/login" className="stellog-auth-link" style={authLinkStyle}>
         Back to sign in
       </Link>
     </Column>

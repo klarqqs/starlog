@@ -213,9 +213,7 @@ if (trackerScriptName) {
 /** @type {import('next').NextConfig} */
 export default withNextIntl({
   reactStrictMode: false,
-  devIndicators: {
-    position: 'bottom-right',
-  },
+  devIndicators: false,
   allowedDevOrigins: ['127.0.0.1'],
   env: {
     apiUrl,

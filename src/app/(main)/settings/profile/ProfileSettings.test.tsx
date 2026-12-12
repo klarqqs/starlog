@@ -33,9 +33,10 @@ test('renders user profile details without password field', () => {
   render(<ProfileSettings />);
 
   expect(screen.getByText('Username')).toBeInTheDocument();
-  expect(screen.getByDisplayValue('admin')).toBeInTheDocument();
+  expect(screen.getByLabelText('Username')).toHaveValue('admin');
   expect(screen.getByText('Role')).toBeInTheDocument();
-  expect(screen.getByDisplayValue('Administrator')).toBeInTheDocument();
+  expect(screen.getByText('Administrator')).toBeInTheDocument();
+  expect(screen.getByText('Set by your organization')).toBeInTheDocument();
   expect(screen.queryByText('Password')).not.toBeInTheDocument();
 });
 
@@ -49,5 +50,5 @@ test('shows Operator for the read-only operator role', () => {
 
   render(<ProfileSettings />);
 
-  expect(screen.getByDisplayValue('Operator')).toBeInTheDocument();
+  expect(screen.getByText('Operator')).toBeInTheDocument();
 });

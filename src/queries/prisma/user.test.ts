@@ -32,6 +32,8 @@ describe('getUserByUsername', () => {
       select: {
         id: true,
         username: true,
+        displayName: true,
+        logoUrl: true,
         password: true,
         role: true,
         createdAt: true,
@@ -50,6 +52,8 @@ describe('getUserByUsername', () => {
       select: {
         id: true,
         username: true,
+        displayName: true,
+        logoUrl: true,
         password: false,
         role: true,
         createdAt: true,

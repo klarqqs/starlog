@@ -12,20 +12,11 @@ import {
   Text,
   TextField,
 } from '@umami/react-zen';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Link from '@/components/common/Link';
 import { useMessages, useUpdateQuery } from '@/components/hooks';
 import { signWallet, type WalletId } from '@/components/wallet-client';
 import { AuthBar, authLinkStyle } from './AuthBar';
-
-const walletButtonStyle = {
-  flex: '1 1 0',
-  fontWeight: 700,
-  background: '#fff',
-  color: '#161616',
-  borderColor: '#fff',
-};
 
 import { removeClientAuthToken, setClientAuthToken } from '@/lib/client';
 import { setUser } from '@/store/app';
@@ -40,7 +31,6 @@ function landingPath(role?: string) {
 
 export function LoginForm({ operator = false }: { operator?: boolean }) {
   const { t, labels, getErrorMessage } = useMessages();
-  const router = useRouter();
   const { mutateAsync, error } = useUpdateQuery(operator ? '/auth/login' : '/auth/login');
   const registerQuery = useUpdateQuery('/auth/register');
   const [register, setRegister] = useState(false);
@@ -64,7 +54,7 @@ export function LoginForm({ operator = false }: { operator?: boolean }) {
             });
             setClientAuthToken(response.token);
             setUser(response.user);
-            router.push('/overview');
+            window.location.assign('/overview');
           },
         },
       );
@@ -75,7 +65,7 @@ export function LoginForm({ operator = false }: { operator?: boolean }) {
       onSuccess: async (response: any) => {
         if (response.requiresTwoFactor) {
           sessionStorage.setItem('umami.partial-token', response.partialToken);
-          router.push('/login/two-factor');
+          window.location.assign('/login/two-factor');
           return;
         }
         const role = response.user?.role;
@@ -86,7 +76,7 @@ export function LoginForm({ operator = false }: { operator?: boolean }) {
         }
         setClientAuthToken(response.token);
         setUser(response.user);
-        router.push(landingPath(role));
+        window.location.assign(landingPath(role));
       },
     });
   };
@@ -109,23 +99,23 @@ export function LoginForm({ operator = false }: { operator?: boolean }) {
       }
       setClientAuthToken(response.token);
       setUser(response.user);
-      router.push(landingPath(role));
+      window.location.assign(landingPath(role));
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'Wallet sign-in failed.');
     }
   };
 
   const corner = operator ? (
-    <Link href="/login" style={authLinkStyle}>
+    <Link href="/login" className="stellog-auth-link" style={authLinkStyle}>
       Project sign in
     </Link>
   ) : register ? (
-    <Link href="/login" style={authLinkStyle}>
+    <Link href="/login" className="stellog-auth-link" style={authLinkStyle}>
       Sign in
     </Link>
   ) : (
-    <Link href="/login?mode=register" style={authLinkStyle}>
-      Sign up
+    <Link href="/login?mode=register" className="stellog-auth-link" style={authLinkStyle}>
+      Enroll your project
     </Link>
   );
 
@@ -133,7 +123,12 @@ export function LoginForm({ operator = false }: { operator?: boolean }) {
     <>
       <AuthBar action={corner} />
       <Column justifyContent="center" alignItems="center" gap="6" width="360px">
-        <Heading>{operator ? 'SCF operator' : register ? 'Sign up' : 'Log in'}</Heading>
+        <Heading>{operator ? 'SCF operator' : register ? 'Enroll your project' : 'Log in'}</Heading>
+        {register && (
+          <Text className="stellog-auth-note">
+            Create an account, then register your project with its Stellar ID.
+          </Text>
+        )}
         <Form
           onSubmit={handleSubmit}
           error={
@@ -160,7 +155,7 @@ export function LoginForm({ operator = false }: { operator?: boolean }) {
               type={operator ? 'text' : 'email'}
               autoComplete={operator ? 'username' : 'email'}
               autoFocus
-              placeholder={operator ? undefined : 'you@example.com'}
+              placeholder={operator ? undefined : 'you@example.org'}
             />
           </FormField>
 
@@ -168,9 +163,17 @@ export function LoginForm({ operator = false }: { operator?: boolean }) {
             label={t(labels.password)}
             data-test="input-password"
             name="password"
-            rules={{ required: t(labels.required) }}
+            rules={{
+              required: t(labels.required),
+              ...(register
+                ? { minLength: { value: 10, message: 'At least 10 characters.' } }
+                : {}),
+            }}
           >
-            <PasswordField autoComplete={register ? 'new-password' : 'current-password'} />
+            <PasswordField
+              autoComplete={register ? 'new-password' : 'current-password'}
+              placeholder={register ? 'At least 10 characters.' : undefined}
+            />
           </FormField>
           <FormButtons>
             <FormSubmitButton
@@ -179,59 +182,49 @@ export function LoginForm({ operator = false }: { operator?: boolean }) {
               style={{ flex: 1 }}
               isDisabled={false}
             >
-              {register ? 'Create account' : operator ? 'Sign in as operator' : t(labels.login)}
+              {register ? 'Enroll your project' : operator ? 'Sign in as operator' : t(labels.login)}
             </FormSubmitButton>
           </FormButtons>
         </Form>
         <Column gap="3" alignItems="center" width="100%">
           {operator ? (
-            <Link href="/login" style={authLinkStyle}>
+            <Link href="/login" className="stellog-auth-link" style={authLinkStyle}>
               Project sign in
             </Link>
           ) : register ? (
-            <Text>
-              Already have an account?{' '}
-              <Link href="/login" style={authLinkStyle}>
+            <Text className="stellog-auth-note">
+              Already enrolled?{' '}
+              <Link href="/login" className="stellog-auth-link" style={authLinkStyle}>
                 Sign in
               </Link>
             </Text>
           ) : (
-            <Text>
-              Don&apos;t have an account?{' '}
-              <Link href="/login?mode=register" style={authLinkStyle}>
-                Sign up
+            <Text className="stellog-auth-note">
+              <Link href="/login?mode=register" className="stellog-auth-link" style={authLinkStyle}>
+                Enroll your project
               </Link>
             </Text>
           )}
           {!register && (
-            <Link href="/login/forgot" style={authLinkStyle}>
+            <Link href="/login/forgot" className="stellog-auth-link" style={authLinkStyle}>
               Forgot password?
             </Link>
           )}
           {!register && (
             <>
-              <div
-                aria-hidden
-                style={{
-                  width: '100%',
-                  borderTop: '1px solid currentColor',
-                  opacity: 0.28,
-                  marginTop: 12,
-                  marginBottom: 12,
-                }}
-              />
-              <Text>Or sign in with a wallet you already linked</Text>
+              <div className="stellog-auth-or">or</div>
+              <Text className="stellog-auth-note">Sign in with a wallet you already linked</Text>
               <Row gap="2" width="100%">
                 <Button
                   variant="outline"
-                  style={walletButtonStyle}
+                  className="stellog-auth-wallet"
                   onPress={() => handleWallet('freighter')}
                 >
                   Freighter
                 </Button>
                 <Button
                   variant="outline"
-                  style={walletButtonStyle}
+                  className="stellog-auth-wallet"
                   onPress={() => handleWallet('xbull')}
                 >
                   xBull
@@ -239,11 +232,11 @@ export function LoginForm({ operator = false }: { operator?: boolean }) {
               </Row>
             </>
           )}
-          {!operator && !register && (
-            <Link href="/operator/login" style={authLinkStyle}>
+          {/* {!operator && !register && (
+            <Link href="/operator/login" className="stellog-auth-link" style={authLinkStyle}>
               SCF operator sign in
             </Link>
-          )}
+          )} */}
         </Column>
       </Column>
     </>

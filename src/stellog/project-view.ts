@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
-import { apiStatsFor, webStatsFor } from '@/stellog/operator-metrics';
+import { clockBreakdown, clockProject, clockSeries, isClockProject } from '@/stellog/demo-clock';
+import { apiStatsFor, readUsageSeries, type UsagePoint, webStatsFor } from '@/stellog/operator-metrics';
 import {
   type EnrollmentStatus,
   type OperatorProject,
@@ -21,10 +22,25 @@ export type ProjectProperty = {
   errorRate: number;
 };
 
+export type BreakdownRow = { x: string; y: number; country?: string };
+
+export type ProjectBreakdown = {
+  path: BreakdownRow[];
+  entry: BreakdownRow[];
+  referrer: BreakdownRow[];
+  channel: BreakdownRow[];
+  browser: BreakdownRow[];
+  os: BreakdownRow[];
+  country: BreakdownRow[];
+  city: BreakdownRow[];
+};
+
 export type ProjectView = {
   project: OperatorProject;
   sites: ProjectProperty[];
   apis: ProjectProperty[];
+  series: UsagePoint[];
+  audience: ProjectBreakdown;
 };
 
 /** One funded project: its summary, its sites, and its APIs. */
@@ -96,11 +112,211 @@ export async function readProjectView(
     };
   });
 
+  const sites = properties.filter(property => property.kind === 'site');
+  const apis = properties.filter(property => property.kind === 'api');
+  const siteId = sites[0]?.id;
+  const summary = project ?? emptyProject(team.id, team.name, status);
+  if (!isClockProject(team.name)) {
+    return {
+      project: summary,
+      sites,
+      apis,
+      series: await readUsageSeries(ids, start, end),
+      audience: siteId ? await readSiteAudience(siteId, start, end) : emptyAudience(),
+    };
+  }
+
+  const clocked = clockProject(summary, start, end);
+  const siteShare = sites.length > 0 ? sites : [];
+  const apiShare = apis.length > 0 ? apis : [];
   return {
-    project: project ?? emptyProject(team.id, team.name, status),
-    sites: properties.filter(property => property.kind === 'site'),
-    apis: properties.filter(property => property.kind === 'api'),
+    project: clocked,
+    sites: siteShare.map((row, index) =>
+      index === 0
+        ? { ...row, pageviews: clocked.pageviews, visitors: clocked.visitors, requests: 0, errors: 0, errorRate: 0 }
+        : { ...row, pageviews: 0, visitors: 0, requests: 0, errors: 0, errorRate: 0 },
+    ),
+    apis: apiShare.map((row, index) =>
+      index === 0
+        ? {
+            ...row,
+            pageviews: 0,
+            visitors: 0,
+            requests: clocked.requests,
+            errors: clocked.errors,
+            errorRate: clocked.errorRate,
+          }
+        : { ...row, pageviews: 0, visitors: 0, requests: 0, errors: 0, errorRate: 0 },
+    ),
+    series: clockSeries([team.name], start, end),
+    audience: clockBreakdown(clocked.pageviews, clocked.visitors),
   };
+}
+
+const EMPTY_AUDIENCE: ProjectBreakdown = {
+  path: [],
+  entry: [],
+  referrer: [],
+  channel: [],
+  browser: [],
+  os: [],
+  country: [],
+  city: [],
+};
+
+function emptyAudience(): ProjectBreakdown {
+  return EMPTY_AUDIENCE;
+}
+
+/** One row per visitor for source, browser, OS, and country. Pages can repeat a visitor. */
+async function readSiteAudience(websiteId: string, start: Date, end: Date): Promise<ProjectBreakdown> {
+  const params = { websiteId, start, end };
+  const [path, entry, referrer, browser, os, country, city] = await Promise.all([
+    grouped(
+      `website_event.url_path`,
+      `website_event.event_type = 1 and website_event.url_path <> ''`,
+      params,
+    ),
+    firstPage(params),
+    firstReferrer(params),
+    sessionValue('browser', params),
+    sessionValue('os', params),
+    sessionValue('country', params),
+    sessionValue('city', params, true),
+  ]);
+  return {
+    path,
+    entry,
+    referrer,
+    channel: channelsFrom(referrer),
+    browser,
+    os,
+    country,
+    city,
+  };
+}
+
+async function grouped(expression: string, extra: string, params: Record<string, unknown>) {
+  const rows = await prisma.rawQuery(
+    `
+    select ${expression} as x, count(distinct website_event.session_id)::int as y
+    from website_event
+    where website_event.website_id = {{websiteId}}::uuid
+      and website_event.created_at between {{start}} and {{end}}
+      and ${extra}
+    group by 1
+    order by y desc
+    limit 100
+    `,
+    params,
+    'projectAudienceGrouped',
+  );
+  return clean(rows);
+}
+
+async function firstPage(params: Record<string, unknown>) {
+  const rows = await prisma.rawQuery(
+    `
+    select url_path as x, count(*)::int as y
+    from (
+      select distinct on (session_id) url_path
+      from website_event
+      where website_id = {{websiteId}}::uuid
+        and created_at between {{start}} and {{end}}
+        and event_type = 1
+        and url_path <> ''
+      order by session_id, created_at
+    ) as pages
+    group by 1
+    order by y desc
+    limit 100
+    `,
+    params,
+    'projectAudienceEntry',
+  );
+  return clean(rows);
+}
+
+async function firstReferrer(params: Record<string, unknown>) {
+  const rows = await prisma.rawQuery(
+    `
+    select referrer as x, count(*)::int as y
+    from (
+      select distinct on (session_id)
+        coalesce(nullif(referrer_domain, ''), '') as referrer
+      from website_event
+      where website_id = {{websiteId}}::uuid
+        and created_at between {{start}} and {{end}}
+        and event_type = 1
+      order by session_id, created_at
+    ) as sources
+    group by 1
+    order by y desc
+    limit 100
+    `,
+    params,
+    'projectAudienceReferrer',
+  );
+  return clean(rows, true);
+}
+
+async function sessionValue(
+  column: 'browser' | 'os' | 'country' | 'city',
+  params: Record<string, unknown>,
+  withCountry = false,
+) {
+  const rows = await prisma.rawQuery(
+    `
+    select session.${column} as x,
+      count(distinct website_event.session_id)::int as y
+      ${withCountry ? ', session.country as country' : ''}
+    from website_event
+    join session on session.session_id = website_event.session_id
+    where website_event.website_id = {{websiteId}}::uuid
+      and website_event.created_at between {{start}} and {{end}}
+      and website_event.event_type = 1
+      and coalesce(session.${column}, '') <> ''
+    group by 1 ${withCountry ? ', 3' : ''}
+    order by y desc
+    limit 100
+    `,
+    params,
+    'projectAudienceSession',
+  );
+  return (rows ?? [])
+    .map((row: { x: unknown; y: unknown; country?: unknown }) => ({
+      x: String(row.x ?? '').trim(),
+      y: Number(row.y) || 0,
+      ...(withCountry ? { country: String(row.country ?? '').trim() } : {}),
+    }))
+    .filter(row => row.x !== '');
+}
+
+function channelsFrom(referrers: BreakdownRow[]): BreakdownRow[] {
+  const totals = new Map<string, number>();
+  for (const row of referrers) {
+    const key = channelFor(row.x);
+    totals.set(key, (totals.get(key) ?? 0) + row.y);
+  }
+  return [...totals.entries()]
+    .map(([x, y]) => ({ x, y }))
+    .sort((left, right) => right.y - left.y || left.x.localeCompare(right.x));
+}
+
+function channelFor(referrer: string) {
+  const host = referrer.toLowerCase();
+  if (!host) return 'direct';
+  if (/google\.|bing\.|duckduckgo\.|yahoo\.|baidu\.|yandex\./.test(host)) return 'organicSearch';
+  if (/facebook\.|instagram\.|twitter\.|linkedin\.|reddit\.|t\.co|x\.com/.test(host)) return 'organicSocial';
+  if (/youtube\.|vimeo\./.test(host)) return 'organicVideo';
+  if (/mail\.|outlook\./.test(host)) return 'email';
+  return 'referral';
+}
+
+function clean(rows: Array<{ x: unknown; y: unknown }> | undefined, keepBlank = false) {
+  return (rows ?? [])
+    .map(row => ({ x: String(row.x ?? '').trim(), y: Number(row.y) || 0 }))
+    .filter(row => keepBlank || row.x !== '');
 }
 
 function asStatus(value: string): EnrollmentStatus {

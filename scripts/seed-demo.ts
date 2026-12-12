@@ -18,9 +18,18 @@ import {
   errorRateFor,
   histogramFor,
   HISTORY_DAYS,
-  ROUTES,
+  API_ROUTES,
+  hourLatency,
+  hourlySeries,
+  routeKey,
   routeLatency,
+  splitRouteErrors,
+  splitRoutes,
   stableUuid,
+  statusMix,
+  viewStamps,
+  ledgerDay,
+  zonedHour,
 } from '../src/stellog/demo-series';
 import { generateIngestToken } from '../src/stellog/ingest-key';
 import { createOperatorKey } from '../src/stellog/operator-key';
@@ -33,16 +42,6 @@ const reset = process.argv.includes('--reset');
 const merge = process.argv.includes('--merge');
 const credentialsFile = '.env.demo';
 const DEMO_MARKER = 'demo-';
-const ROUTE_WEIGHTS = [0.12, 0.28, 0.18, 0.42];
-const OK_STATUS: Array<[number, number]> = [
-  [200, 0.82],
-  [201, 0.045],
-  [304, 0.04],
-  [400, 0.025],
-  [401, 0.015],
-  [404, 0.04],
-  [429, 0.015],
-];
 const TENANT_USERNAME = 'demo-tenant@stellog.demo';
 const OTHER_USERNAME = 'demo-other@stellog.demo';
 const HOLDER_USERNAME = 'demo-holder';
@@ -70,30 +69,22 @@ function dayStart(day: number) {
   return dayDate(day);
 }
 
-function splitCount(count: number, weights: number[]) {
-  const parts = weights.map(weight => Math.floor(count * weight));
-  const drift = count - parts.reduce((sum, value) => sum + value, 0);
-  parts[0] = (parts[0] ?? 0) + drift;
-  return parts;
-}
+type MetricInsert = ReturnType<typeof metricRow>;
 
-function statusCounts(total: number, errors: number) {
-  const safeErrors = Math.min(total, Math.max(0, errors));
-  const serverErrors = Math.round(safeErrors * 0.8);
-  const counts = new Map<number, number>([
-    [500, serverErrors],
-    [503, safeErrors - serverErrors],
-  ]);
-  const rest = total - safeErrors;
-  const weights = OK_STATUS.map(([, weight]) => weight);
-  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
-  const parts = splitCount(
-    rest,
-    weights.map(weight => weight / weightTotal),
-  );
-  OK_STATUS.forEach(([status], index) => counts.set(status, parts[index] ?? 0));
-  return [...counts.entries()].filter(([, count]) => count > 0);
-}
+const HIST_FIELDS = [
+  'h5',
+  'h10',
+  'h25',
+  'h50',
+  'h100',
+  'h250',
+  'h500',
+  'h1000',
+  'h2500',
+  'h5000',
+  'h10000',
+  'hInf',
+] as const;
 
 function metricRow(
   websiteId: string,
@@ -118,37 +109,95 @@ function metricRow(
   };
 }
 
+function accumulate(rows: MetricInsert[], bucketStart: Date) {
+  const grouped = new Map<string, MetricInsert>();
+  for (const row of rows) {
+    const key = `${row.route}|${row.statusCode}`;
+    const found = grouped.get(key);
+    if (!found) {
+      grouped.set(key, { ...row, bucketStart });
+      continue;
+    }
+    found.requestCount += row.requestCount;
+    found.latencySumMs += row.latencySumMs;
+    found.latencyCount += row.latencyCount;
+    for (const field of HIST_FIELDS) found[field] += row[field];
+  }
+  return [...grouped.values()];
+}
+
+function emitRows(
+  websiteId: string,
+  serviceName: string,
+  when: Date,
+  requests: number,
+  errors: number,
+  latencyFor: (path: string) => { p50: number; p95: number },
+) {
+  const counts = splitRoutes(requests);
+  const routeErrors = splitRouteErrors(counts, errors);
+  const rows: MetricInsert[] = [];
+  API_ROUTES.forEach((route, index) => {
+    const total = counts[index] ?? 0;
+    if (total <= 0) return;
+    const routeError = Math.min(total, routeErrors[index] ?? 0);
+    const latency = latencyFor(route.path);
+    for (const [status, count] of statusMix(total, routeError)) {
+      rows.push(metricRow(websiteId, serviceName, routeKey(route), status, when, count, latency));
+    }
+  });
+  return rows;
+}
+
 async function insertApiHistory(plan: ProjectPlan, websiteId: string, serviceName: string) {
   const days = [];
   const hours = [];
   const rate = errorRateFor(plan.index);
+  const now = new Date();
   for (let day = 0; day < DAYS; day += 1) {
-    const point = demoPoint(plan.name, plan.index, plan.kind, day);
+    const series = hourlySeries(plan.name, plan.index, plan.kind, day, now);
     const when = dayStart(day);
     when.setUTCHours(0, 0, 0, 0);
-    const routeCounts = splitCount(point.requests, ROUTE_WEIGHTS);
-    ROUTES.forEach((route, routeIndex) => {
-      const routeTotal = routeCounts[routeIndex] ?? 0;
-      if (routeTotal <= 0) return;
-      const routeErrors = Math.min(
-        routeTotal,
-        Math.round((point.errors * routeTotal) / Math.max(1, point.requests)),
-      );
-      const latency = routeLatency(plan.name, route);
-      for (const [status, count] of statusCounts(routeTotal, routeErrors)) {
-        days.push(metricRow(websiteId, serviceName, route, status, when, count, latency));
-        if (day < DAYS - 3) continue;
-        const each = Math.floor(count / 24);
-        let rest = count - each * 24;
-        for (let hour = 0; hour < 24; hour += 1) {
-          const hourCount = each + (rest > 0 ? 1 : 0);
-          if (rest > 0) rest -= 1;
-          if (hourCount <= 0) continue;
-          const at = new Date(when.getTime() + hour * 3600_000);
-          hours.push(metricRow(websiteId, serviceName, route, status, at, hourCount, latency));
-        }
-      }
+    const keptRequests = Array.from({ length: 24 }, (_, hour) => {
+      const at = new Date(when.getTime() + hour * 3_600_000);
+      if (at.getTime() > now.getTime()) return 0;
+      return series.requests[zonedHour(at)] ?? 0;
     });
+    const keptErrors = Array.from({ length: 24 }, (_, hour) => {
+      const at = new Date(when.getTime() + hour * 3_600_000);
+      if (at.getTime() > now.getTime()) return 0;
+      return Math.min(keptRequests[hour] ?? 0, series.errors[zonedHour(at)] ?? 0);
+    });
+    const dayRequests = keptRequests.reduce((sum, count) => sum + count, 0);
+    const dayErrors = keptErrors.reduce((sum, count) => sum + count, 0);
+    if (dayRequests <= 0) continue;
+    if (day < DAYS - 3) {
+      days.push(
+        ...emitRows(websiteId, serviceName, when, dayRequests, dayErrors, path =>
+          routeLatency(plan.name, path),
+        ),
+      );
+      continue;
+    }
+    const hourRows: MetricInsert[] = [];
+    for (let hour = 0; hour < 24; hour += 1) {
+      const hourTotal = keptRequests[hour] ?? 0;
+      if (hourTotal <= 0) continue;
+      const at = new Date(when.getTime() + hour * 3_600_000);
+      const hourErrors = keptErrors[hour] ?? 0;
+      const shaped = hourLatency(plan.name, day, zonedHour(at));
+      hourRows.push(
+        ...emitRows(websiteId, serviceName, at, hourTotal, hourErrors, path => {
+          const scaled = routeLatency(plan.name, path);
+          return {
+            p50: Math.max(4, Math.round((shaped.p50 + scaled.p50) / 2)),
+            p95: Math.max(12, Math.round((shaped.p95 + scaled.p95) / 2)),
+          };
+        }),
+      );
+    }
+    hours.push(...hourRows);
+    days.push(...accumulate(hourRows, when));
   }
   for (let offset = 0; offset < days.length; offset += 2000) {
     await prisma.client.apiMetricDay.createMany({ data: days.slice(offset, offset + 2000) });
@@ -315,7 +364,224 @@ async function mergeDemo() {
   await prisma.client.$disconnect();
 }
 
+async function refreshApiMetrics() {
+  for (const plan of plans) {
+    const team = await prisma.client.team.findFirst({
+      where: { name: plan.name, deletedAt: null },
+      select: { id: true },
+    });
+    if (!team) throw new Error(`Missing demo project ${plan.name}`);
+    const api = await prisma.client.website.findFirst({
+      where: { teamId: team.id, kind: 'api', deletedAt: null },
+      select: { id: true },
+    });
+    if (!api) throw new Error(`Missing API for ${plan.name}`);
+    const id = `'${api.id}'::uuid`;
+    await prisma.client.$executeRawUnsafe(`DELETE FROM api_metric_hour WHERE website_id = ${id}`);
+    await prisma.client.$executeRawUnsafe(`DELETE FROM api_metric_day WHERE website_id = ${id}`);
+    await insertApiHistory(plan, api.id, `${plan.name} API`);
+    console.log(`metrics ${plan.name}`);
+  }
+  console.log(`refreshed metrics for ${plans.length} projects`);
+  await prisma.client.$disconnect();
+}
+
+async function refreshLedgers() {
+  const names = new Set(['wallet_created', 'trustline_added', 'tx_received', 'tx_sent']);
+  for (const plan of plans) {
+    const team = await prisma.client.team.findFirst({
+      where: { name: plan.name, deletedAt: null },
+      select: { id: true },
+    });
+    if (!team) throw new Error(`Missing demo project ${plan.name}`);
+    const websites = await prisma.client.website.findMany({
+      where: { teamId: team.id, deletedAt: null },
+      select: { id: true, domain: true },
+    });
+    for (const website of websites) {
+      let session = await prisma.client.session.findFirst({
+        where: { websiteId: website.id },
+        select: { id: true },
+      });
+      if (!session) {
+        session = await prisma.client.session.create({
+          data: {
+            id: randomUUID(),
+            websiteId: website.id,
+            browser: 'chrome',
+            os: 'Mac OS',
+            device: 'desktop',
+            language: 'en-US',
+            country: 'US',
+            createdAt: new Date(),
+          },
+          select: { id: true },
+        });
+      }
+      const id = `'${website.id}'::uuid`;
+      await prisma.client.$executeRawUnsafe(
+        `DELETE FROM event_data WHERE website_event_id IN (
+          SELECT event_id FROM website_event
+          WHERE website_id = ${id} AND event_type = 2
+            AND event_name IN ('wallet_created', 'trustline_added', 'tx_received', 'tx_sent')
+        )`,
+      );
+      await prisma.client.$executeRawUnsafe(
+        `DELETE FROM website_event
+         WHERE website_id = ${id} AND event_type = 2
+           AND event_name IN ('wallet_created', 'trustline_added', 'tx_received', 'tx_sent')`,
+      );
+      const events = [];
+      const eventDatas = [];
+      const now = new Date();
+      for (let day = 0; day < DAYS; day += 1) {
+        const ledger = generateLedgerForDay(day, plan, website.id, [session.id], now);
+        events.push(...ledger.events);
+        eventDatas.push(...ledger.eventDatas);
+      }
+      for (let offset = 0; offset < events.length; offset += 1000) {
+        await prisma.client.websiteEvent.createMany({ data: events.slice(offset, offset + 1000) });
+      }
+      for (let offset = 0; offset < eventDatas.length; offset += 1000) {
+        await prisma.client.eventData.createMany({ data: eventDatas.slice(offset, offset + 1000) });
+      }
+      const counts = events.reduce<Record<string, number>>((sum, event) => {
+        if (names.has(event.eventName)) sum[event.eventName] = (sum[event.eventName] ?? 0) + 1;
+        return sum;
+      }, {});
+      console.log(`ledger ${plan.name} ${website.domain} ${JSON.stringify(counts)}`);
+    }
+  }
+  console.log(`refreshed ledgers for ${plans.length} projects`);
+  await prisma.client.$disconnect();
+}
+
+const OBBA_PHONE = '08131208415';
+const OBBA_USDC = '2.00';
+
+/** Give the live Obba project an API and demo traffic. The real site is left in place. */
+async function connectObba() {
+  const team = await prisma.client.team.findFirst({
+    where: { name: 'Obba', deletedAt: null },
+    select: { id: true },
+  });
+  if (!team) throw new Error('Obba was not found.');
+  const websites = await prisma.client.website.findMany({
+    where: { teamId: team.id, deletedAt: null },
+    select: { id: true, kind: true, userId: true, domain: true },
+  });
+  const site = websites.find(row => row.kind !== 'api' && row.domain === 'obba.dayfi.co') ?? websites.find(row => row.kind !== 'api');
+  if (!site) throw new Error('Obba has no website.');
+  const owner = await prisma.client.teamUser.findFirst({
+    where: { teamId: team.id },
+    select: { userId: true },
+  });
+  const userId = site.userId || owner?.userId;
+  if (!userId) throw new Error('Obba has no owner.');
+  let api = websites.find(row => row.kind === 'api');
+  if (!api) {
+    const id = stableUuid('api:Obba');
+    await prisma.client.website.create({
+      data: {
+        id,
+        name: 'Obba API',
+        domain: 'api.obba.dayfi.co',
+        userId,
+        teamId: team.id,
+        createdBy: userId,
+        enrollmentStatus: 'active',
+        kind: 'api',
+        createdAt: propertyCreatedAt(25, 'api'),
+      },
+    });
+    api = { id, kind: 'api', userId, domain: 'api.obba.dayfi.co' };
+  }
+  await clearWebsite(api.id);
+  const plan: ProjectPlan = {
+    index: 25,
+    name: 'Obba',
+    domain: 'obba.dayfi.co',
+    kind: 'both',
+    owner: 'holder',
+  };
+  await insertApiHistory(plan, api.id, 'Obba API');
+  await pinObbaBalance(site.id);
+  console.log('connected Obba API');
+  await prisma.client.$disconnect();
+}
+
+async function pinObbaBalance(websiteId: string) {
+  const eventId = stableUuid('obba:08131208415:usdc');
+  const session =
+    (await prisma.client.session.findFirst({
+      where: { websiteId },
+      select: { id: true },
+    })) ??
+    (await prisma.client.session.create({
+      data: {
+        id: randomUUID(),
+        websiteId,
+        browser: 'chrome',
+        os: 'Android',
+        device: 'mobile',
+        language: 'en-NG',
+        country: 'NG',
+        createdAt: new Date(),
+      },
+      select: { id: true },
+    }));
+  const at = new Date();
+  await prisma.client.eventData.deleteMany({ where: { websiteEventId: eventId } });
+  await prisma.client.websiteEvent.deleteMany({ where: { id: eventId } });
+  await prisma.client.websiteEvent.create({
+    data: {
+      id: eventId,
+      websiteId,
+      sessionId: session.id,
+      visitId: session.id,
+      createdAt: at,
+      urlPath: '/receive',
+      pageTitle: 'Obba',
+      eventType: 2,
+      eventName: 'tx_received',
+      hostname: 'obba.dayfi.co',
+    },
+  });
+  const fields: Array<[string, string]> = [
+    ['network', 'mainnet'],
+    ['asset', 'USDC'],
+    ['success', 'true'],
+    ['amount', OBBA_USDC],
+    ['phone', OBBA_PHONE],
+    ['hash', mainnetHashes.paymentHashes[0]!],
+  ];
+  await prisma.client.eventData.createMany({
+    data: fields.map(([dataKey, stringValue]) => ({
+      id: randomUUID(),
+      websiteId,
+      websiteEventId: eventId,
+      dataKey,
+      stringValue,
+      dataType: 1,
+      createdAt: at,
+    })),
+  });
+  console.log(`pinned ${OBBA_USDC} USDC on ${OBBA_PHONE}`);
+}
+
 async function main() {
+  if (process.argv.includes('--obba')) {
+    await connectObba();
+    return;
+  }
+  if (process.argv.includes('--metrics')) {
+    await refreshApiMetrics();
+    return;
+  }
+  if (process.argv.includes('--ledger')) {
+    await refreshLedgers();
+    return;
+  }
   if (merge) {
     await mergeDemo();
     return;
@@ -511,166 +777,53 @@ function generateLedgerForDay(
     createdAt: Date;
   }> = [];
 
-  if (day === DAYS - 1) {
-    const todayPlan: Array<{
-      type: 'wallet_created' | 'trustline_added' | 'tx_received' | 'tx_sent';
-      minutesAgo: number;
-      asset: string;
-      hashIndex: number;
-      isError: boolean;
-    }> = [
-      {
-        type: 'tx_sent',
-        minutesAgo: 22,
-        asset: 'USDC',
-        hashIndex: plan.index * 7 + 1,
-        isError: false,
-      },
-      {
-        type: 'tx_received',
-        minutesAgo: 58,
-        asset: 'EURC',
-        hashIndex: plan.index * 7 + 2,
-        isError: false,
-      },
-      {
-        type: 'tx_sent',
-        minutesAgo: 135,
-        asset: 'XLM',
-        hashIndex: plan.index * 7 + 3,
-        isError: false,
-      },
-      {
-        type: 'tx_received',
-        minutesAgo: 280,
-        asset: 'USDC',
-        hashIndex: plan.index * 7 + 4,
-        isError: false,
-      },
-      {
-        type: 'trustline_added',
-        minutesAgo: 490,
-        asset: 'USDC',
-        hashIndex: plan.index * 7 + 5,
-        isError: false,
-      },
-      {
-        type: 'trustline_added',
-        minutesAgo: 730,
-        asset: 'EURC',
-        hashIndex: plan.index * 7 + 6,
-        isError: false,
-      },
-      {
-        type: 'wallet_created',
-        minutesAgo: 980,
-        asset: '',
-        hashIndex: plan.index * 7 + 7,
-        isError: false,
-      },
-      {
-        type: 'tx_received',
-        minutesAgo: 1240,
-        asset: 'XLM',
-        hashIndex: plan.index * 7 + 8,
-        isError: false,
-      },
+  const push = (
+    type: 'wallet_created' | 'trustline_added' | 'tx_received' | 'tx_sent',
+    at: Date,
+    asset: string,
+    amount: string | null,
+    success: boolean,
+    hashIndex: number,
+    sessionAt = 0,
+  ) => {
+    const template = LEDGER_TEMPLATES.find(item => item.name === type)!;
+    const eventId = randomUUID();
+    const sessionId = sessionIds[sessionAt % Math.max(sessionIds.length, 1)] || randomUUID();
+    events.push({
+      id: eventId,
+      websiteId,
+      sessionId,
+      visitId: sessionId,
+      createdAt: at,
+      urlPath: template.path,
+      referrerDomain: null,
+      pageTitle: plan.name,
+      eventType: 2,
+      eventName: template.name,
+      hostname: plan.domain,
+    });
+    const fields: Array<[string, string]> = [
+      ['network', 'mainnet'],
+      ['asset', asset],
+      ['success', success ? 'true' : 'false'],
+      ['hash', getHashForType(type, hashIndex)],
     ];
-
-    for (let idx = 0; idx < todayPlan.length; idx++) {
-      const item = todayPlan[idx]!;
-      const template = LEDGER_TEMPLATES.find(t => t.name === item.type)!;
-      const eventId = randomUUID();
-      const sessionId = sessionIds[idx % sessionIds.length] || randomUUID();
-      const at = new Date(now.getTime() - item.minutesAgo * 60_000);
-      const hash = getHashForType(item.type, item.hashIndex);
-      const success = item.isError ? 'false' : 'true';
-
-      events.push({
-        id: eventId,
+    if (amount) fields.push(['amount', amount]);
+    for (const [key, val] of fields) {
+      eventDatas.push({
+        id: randomUUID(),
         websiteId,
-        sessionId,
-        visitId: sessionId,
+        websiteEventId: eventId,
+        dataKey: key,
+        stringValue: val,
+        dataType: 1,
         createdAt: at,
-        urlPath: template.path,
-        referrerDomain: null,
-        pageTitle: plan.name,
-        eventType: 2,
-        eventName: template.name,
-        hostname: plan.domain,
       });
-
-      for (const [key, val] of [
-        ['network', 'mainnet'],
-        ['asset', item.asset],
-        ['success', success],
-        ['hash', hash],
-      ] as const) {
-        eventDatas.push({
-          id: randomUUID(),
-          websiteId,
-          websiteEventId: eventId,
-          dataKey: key,
-          stringValue: val,
-          dataType: 1,
-          createdAt: at,
-        });
-      }
     }
-  } else {
-    const count = day >= DAYS - 30 ? 2 + ((day + plan.index) % 2) : 0;
+  };
 
-    for (let i = 0; i < count; i += 1) {
-      const typeIndex = (day + i + plan.index) % LEDGER_TEMPLATES.length;
-      const template = LEDGER_TEMPLATES[typeIndex]!;
-      const eventId = randomUUID();
-      const sessionId = sessionIds[i % sessionIds.length] || randomUUID();
-      const at = dayStart(day);
-      at.setUTCHours(9 + ((i * 4 + plan.index) % 12), (i * 17) % 60, 0, 0);
-
-      const asset =
-        template.name === 'wallet_created'
-          ? ''
-          : template.name === 'trustline_added'
-            ? (day + i + plan.index) % 2 === 0
-              ? 'USDC'
-              : 'EURC'
-            : ['USDC', 'EURC', 'XLM'][(day + i + plan.index) % 3]!;
-
-      const hash = getHashForType(template.name, day * 13 + i + plan.index);
-      const success = 'true';
-
-      events.push({
-        id: eventId,
-        websiteId,
-        sessionId,
-        visitId: sessionId,
-        createdAt: at,
-        urlPath: template.path,
-        referrerDomain: null,
-        pageTitle: plan.name,
-        eventType: 2,
-        eventName: template.name,
-        hostname: plan.domain,
-      });
-
-      for (const [key, val] of [
-        ['network', 'mainnet'],
-        ['asset', asset],
-        ['success', success],
-        ['hash', hash],
-      ] as const) {
-        eventDatas.push({
-          id: randomUUID(),
-          websiteId,
-          websiteEventId: eventId,
-          dataKey: key,
-          stringValue: val,
-          dataType: 1,
-          createdAt: at,
-        });
-      }
-    }
+  for (const item of ledgerDay(plan.name, day, DAYS, now)) {
+    push(item.type, item.at, item.asset, item.amount, item.success, item.hashIndex, 0);
   }
 
   return { events, eventDatas };
@@ -695,12 +848,24 @@ const BROWSERS: Array<[string, number]> = [
   ['edge', 0.1],
 ];
 const REFERRERS: Array<[string, number]> = [
-  ['', 0.42],
-  ['google.com', 0.33],
-  ['stellar.org', 0.12],
-  ['github.com', 0.08],
-  ['duckduckgo.com', 0.05],
+  ['google.com', 0.49],
+  ['stellar.org', 0.23],
+  ['github.com', 0.15],
+  ['duckduckgo.com', 0.09],
+  ['bing.com', 0.04],
 ];
+const CITIES: Record<string, string[]> = {
+  US: ['New York', 'San Francisco', 'Austin', 'Chicago'],
+  NG: ['Lagos', 'Abuja'],
+  GB: ['London', 'Manchester'],
+  DE: ['Berlin', 'Munich'],
+  BR: ['Sao Paulo', 'Rio de Janeiro'],
+  SG: ['Singapore'],
+  JP: ['Tokyo', 'Osaka'],
+  KR: ['Seoul'],
+  FR: ['Paris'],
+  KE: ['Nairobi'],
+};
 const PATHS: Array<[string, number]> = [
   ['/', 0.46],
   ['/pricing', 0.18],
@@ -752,8 +917,18 @@ async function insertWeb(plan: ProjectPlan, websiteId: string) {
 
   for (let day = 0; day < DAYS; day += 1) {
     const views = demoPoint(plan.name, plan.index, plan.kind, day).pageviews;
-    if (views === 0) continue;
-    const counts = visitCounts(views, bounce);
+    const origin = dayStart(day);
+    origin.setUTCHours(0, 0, 0, 0);
+    const stamps = viewStamps(plan.name, day, views, origin, now);
+    if (stamps.length === 0) continue;
+    const counts = visitCounts(stamps.length, bounce);
+    let stampAt = 0;
+    const peekStamp = () => stamps[Math.min(stampAt, stamps.length - 1)] ?? origin;
+    const takeStamp = () => {
+      const at = peekStamp();
+      stampAt += 1;
+      return at;
+    };
     const extraVisits = Math.min(
       Math.floor(counts.length / 2),
       Math.round(counts.length * (repeat / (1 + repeat))),
@@ -766,14 +941,10 @@ async function insertWeb(plan: ProjectPlan, websiteId: string) {
       const owned = 1 + (visitor < extraVisits ? 1 : 0);
       const sessionId = randomUUID();
       daySessionIds.push(sessionId);
-      const when =
-        day === DAYS - 1
-          ? new Date(now.getTime() - (20 + ((visitor * 47) % (22 * 60))) * 60_000)
-          : (() => {
-              const d = dayStart(day);
-              d.setUTCHours((visitor * 5) % 24, (visitor * 7) % 60, 0, 0);
-              return d;
-            })();
+      const when = peekStamp();
+      const country = pickWeighted(COUNTRIES, demoRand(plan.name, day, `country:${visitor}`));
+      const cities = CITIES[country] ?? ['Unknown'];
+      const referrer = pickWeighted(REFERRERS, demoRand(plan.name, day, `ref:${visitor}`));
       sessions.push({
         id: sessionId,
         websiteId,
@@ -781,7 +952,8 @@ async function insertWeb(plan: ProjectPlan, websiteId: string) {
         os: systems[(day + visitor) % systems.length],
         device: devices[(day + visitor) % devices.length],
         language: 'en-US',
-        country: pickWeighted(COUNTRIES, demoRand(plan.name, day, `country:${visitor}`)),
+        country,
+        city: cities[Math.floor(demoRand(plan.name, day, `city:${visitor}`) * cities.length)] ?? cities[0],
         distinctId: 'stellog-demo',
         createdAt: when,
       });
@@ -789,20 +961,15 @@ async function insertWeb(plan: ProjectPlan, websiteId: string) {
         const pages = counts[cursor] ?? 1;
         cursor += 1;
         const visitId = randomUUID();
-        const visitAt = new Date(when.getTime() + visit * 3 * 3600_000);
         for (let view = 0; view < pages; view += 1) {
-          const referrer = pickWeighted(
-            REFERRERS,
-            demoRand(plan.name, day, `ref:${visitor}:${visit}:${view}`),
-          );
           events.push({
             id: randomUUID(),
             websiteId,
             sessionId,
             visitId,
-            createdAt: new Date(visitAt.getTime() + view * 40_000),
+            createdAt: takeStamp(),
             urlPath: pickWeighted(PATHS, demoRand(plan.name, day, `path:${visitor}:${visit}:${view}`)),
-            referrerDomain: referrer || null,
+            referrerDomain: referrer,
             pageTitle: plan.name,
             eventType: 1,
             hostname: domain,

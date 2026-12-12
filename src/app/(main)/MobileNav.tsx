@@ -6,7 +6,6 @@ import Link from '@/components/common/Link';
 import { useLoginQuery, useMainNavItems, useNavigation } from '@/components/hooks';
 import { MobileMenuButton } from '@/components/input/MobileMenuButton';
 import { UserButton } from '@/components/input/UserButton';
-import { Logo } from '@/components/svg';
 import { isReadOnlyOperator, PROJECT_PATH } from '@/stellog/project-nav';
 import { AdminNav } from './admin/AdminNav';
 import { SettingsNav } from './settings/SettingsNav';
@@ -50,11 +49,9 @@ export function MobileNav() {
           );
         }}
       </MobileMenuButton>
-      <Row alignItems="center" justifyContent="center" flexGrow={1}>
-        <IconLabel icon={<Logo />} style={{ width: 'auto' }}>
-          <Text weight="bold">Stellog</Text>
-          {operatorShell && <Text> (SCF Operator)</Text>}
-        </IconLabel>
+      <Row alignItems="center" justifyContent="center" flexGrow={1} gap="2">
+        <img src="/logo.svg" alt="Stellog" style={{ height: 22, width: 'auto' }} />
+        {operatorShell && <Text>Operator</Text>}
       </Row>
     </Grid>
   );

@@ -122,3 +122,15 @@ export function isReadOnlyOperator(
 ) {
   return !!user && user.isAdmin !== true && (user.isOperator === true || user.role === 'operator');
 }
+
+/** Profile and sidebar label. A non-admin operator is "Operator". */
+export function accountRole(
+  user?: { isAdmin?: boolean; role?: string } | null,
+  _surface: 'sidebar' | 'profile' = 'profile',
+) {
+  if (!user) return '';
+  if (user.role === 'admin' || user.isAdmin === true) return 'Administrator';
+  if (user.role === 'operator') return 'Operator';
+  if (user.role === 'view-only') return 'View only';
+  return 'User';
+}

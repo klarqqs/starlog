@@ -339,7 +339,7 @@ function finite(value: number | null) {
   return value === null || !Number.isFinite(value) ? null : value;
 }
 
-function compareProjects(
+export function compareProjects(
   left: OperatorProject,
   right: OperatorProject,
   sort: OperatorSort,

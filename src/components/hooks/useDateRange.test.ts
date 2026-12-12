@@ -92,7 +92,7 @@ describe('useDateRange dateCompare', () => {
     mockQuery.date = 'invalid';
     const { result } = renderHook(() => useDateRange());
 
-    expect(result.current.dateRange.value).toBe('24hour');
+    expect(result.current.dateRange.value).toBe('30day');
     expect(result.current.isCustomRange).toBe(false);
   });
 
@@ -101,7 +101,7 @@ describe('useDateRange dateCompare', () => {
     setItem(DATE_RANGE_CONFIG, 'invalid');
     const { result } = renderHook(() => useDateRange());
 
-    expect(result.current.dateRange.value).toBe('24hour');
+    expect(result.current.dateRange.value).toBe('30day');
     expect(result.current.isCustomRange).toBe(false);
   });
 

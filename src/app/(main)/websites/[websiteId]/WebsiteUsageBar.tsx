@@ -92,7 +92,7 @@ function usageTotals(
 function rate(metrics: ApiMetrics) {
   if (!metrics.requests) return 0;
   const errors = metrics.statuses
-    .filter(status => status.statusCode >= 500)
+    .filter(status => status.statusCode >= 400)
     .reduce((sum, status) => sum + status.requests, 0);
   return errors / metrics.requests;
 }

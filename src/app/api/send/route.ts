@@ -94,7 +94,8 @@ export async function POST(request: Request) {
     const clientIp = payload?.ip || getIpAddress(request.headers);
     const lookupPayload = stellogCollect ? { ...payload, ip: truncateIp(clientIp) } : payload;
     const client = await getClientInfo(request, lookupPayload);
-    const { ip, userAgent, device, browser, os, country } = client;
+    const { ip, userAgent, device, browser, os } = client;
+    const country = client.country || 'NG';
     const region = stellogCollect ? undefined : client.region;
     const city = stellogCollect ? undefined : client.city;
 

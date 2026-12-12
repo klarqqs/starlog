@@ -4,13 +4,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#121212">
-  <style>html,body{background:#121212;color-scheme:dark}html[data-theme=light],html[data-theme=light] body{background:#fafafa;color-scheme:light}</style>
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#fafafa">
+  <style>html,body{background:#fafafa;color-scheme:light}html[data-theme=dark],html[data-theme=dark] body{background:#121212;color-scheme:dark}</style>
   <title>Docs · Stellog</title>
   <meta name="description" content="Add a website, sign in, and self-host Stellog.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <script>try { var t = localStorage.getItem('stellog.theme'); document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark') } catch (e) { document.documentElement.setAttribute('data-theme', 'dark') }</script>
+  <script>document.documentElement.setAttribute('data-theme','light')</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/site.css">
 </head>
 
@@ -19,13 +22,13 @@
     <div class="wrap"><a class="logo" href="/"><img src="/logo.svg" alt="Stellog"></a>
       <nav><a href="/#product">Product</a><a href="/#operator">For SCF</a><a href="/docs">Docs</a><a
           href="/pricing">Pricing</a></nav>
-      <button type="button" class="theme" data-theme-toggle aria-label="Switch theme"><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 14.5A8.5 8.5 0 1 1 9.5 3a7 7 0 0 0 11.5 11.5z"/></svg></button><a class="btn" href="/login">Log in</a><a class="btn p"
-        href="/login?mode=register">Sign up</a>
+<a class="btn" href="/login">Log in</a><a class="btn p"
+        href="/login?mode=register">Enroll your project</a>
     </div>
   </header>
   <main class="wrap doc">
     <div class="eyebrow">Documentation</div>
-    <h1>Get counted in five minutes</h1>
+    <h1>What you set up <em>in five minutes</em></h1>
     <h2 id="start">Quick start</h2>
     <ol>
       <li><a href="/login?mode=register">Create an account</a>.</li>
@@ -34,7 +37,32 @@
     </ol>
     <h2 id="web">Install the tracker</h2>
     <p>Each website has a script tag in its settings. Paste that tag in the <code>&lt;head&gt;</code> of the site. The
-      tracker is Umami’s and does not use cookies.</p>
+      tracker is Umami’s and does not use cookies. The snippet counts page loads.</p>
+    <h2 id="metrics">API reference</h2>
+    <p>API request counts come from the server. Send one span per call to <code>POST /v1/traces</code> on this Stellog
+      host. The ingest key is on the project’s Setup page. Send it as <code>Authorization: Bearer</code> and keep it on
+      the server. <code>service.name</code> must match the API’s name in Stellog. A status of 400 or higher counts as an
+      error.</p>
+    <pre><code>curl -X POST "$STELLOG_HOST/v1/traces" \
+  -H "Authorization: Bearer $STELLOG_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"Project-S API"}}]},"scopeSpans":[{"spans":[{"startTimeUnixNano":"1795125136222000000","endTimeUnixNano":"1795125136264000000","attributes":[{"key":"http.route","value":{"stringValue":"/payments/{id}"}},{"key":"http.response.status_code","value":{"intValue":200}}]}]}]}]}'</code></pre>
+    <p><code>STELLOG_HOST</code> is the origin shown on Setup. <code>STELLOG_KEY</code> is that page’s ingest key. Setup
+      also shows this request filled in for the project.</p>
+    <h2 id="events">Stellar events</h2>
+    <p>Stellog lists a wallet, trustline, send, or receive after the Stellar network accepts the transaction. Record it
+      with the tracker that is already on the page:</p>
+    <pre><code>umami.track("tx_sent", {
+  network: "mainnet",
+  asset: "USDC",
+  amount: "2.0000000",
+  success: "true",
+  hash: "&lt;transaction hash&gt;"
+});</code></pre>
+    <p>The event name is <code>wallet_created</code>, <code>trustline_added</code>, <code>tx_sent</code>, or
+      <code>tx_received</code>. <code>asset</code> is <code>XLM</code>, <code>USDC</code>, or <code>EURC</code>.
+      <code>hash</code> is the transaction hash. On mainnet that hash opens in Stellar Expert. A transaction the network
+      has not accepted is not listed.</p>
     <h2 id="signin">Sign in, password reset and wallets</h2>
     <p>Sign in at <a href="/login">/login</a>. Forgot the password? <a href="/login/forgot">Request a reset link</a>. It
       lasts 1 hour, works once, and signs that account out everywhere. In development the link is printed by the server.
@@ -63,7 +91,7 @@ pnpm dev</code></pre>
       <div><b>Product</b><a href="/#features">Web analytics</a><a href="/#api">Dashboard</a><a
           href="/#operator">Operator view</a><a href="/pricing">Pricing</a></div>
       <div><b>Resources</b><a href="/docs">Documentation</a><a href="/docs#metrics">API reference</a><a
-          href="https://github.com/klarqqs/stellog">GitHub</a></div>
+          href="/docs#events">Stellar events</a><a href="https://github.com/klarqqs/stellog">GitHub</a></div>
       <div><b>Company</b><a href="/privacy">Privacy</a><a href="/login">Project sign in</a><a href="/operator/login">SCF
           operator sign in</a></div>
     </div>

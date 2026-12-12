@@ -1,26 +1,25 @@
 'use client';
 
-import { Column, Row } from '@umami/react-zen';
+import { Column } from '@umami/react-zen';
+import { useState } from 'react';
 import { WebsiteControls } from '@/app/(main)/websites/[websiteId]/WebsiteControls';
-import { ExpandedViewModal } from '@/app/(main)/websites/[websiteId]/ExpandedViewModal';
 import { LedgerReports } from '@/app/(main)/websites/[websiteId]/ledger/LedgerPage';
-import { WebsiteChart } from '@/app/(main)/websites/[websiteId]/WebsiteChart';
-import { WebsitePanels } from '@/app/(main)/websites/[websiteId]/WebsitePanels';
 import { EmptyCard } from '@/components/common/EmptyPlaceholder';
+import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { Favicon } from '@/components/common/Favicon';
 import Link from '@/components/common/Link';
 import { PageBody } from '@/components/common/PageBody';
-import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
 import { useApi, useDateParameters, useDateRange, useLoginQuery, useNavigation } from '@/components/hooks';
-import { ChevronDown, ChevronUp } from '@/components/icons';
-import { UnitFilter } from '@/components/input/UnitFilter';
 import { formatLatency, formatRate, formatTrend } from '@/components/metrics/Fleet';
+import { ProjectAudience } from '@/components/metrics/ProjectAudience';
+import { TrafficChart } from '@/components/metrics/TrafficChart';
 import { ROLES } from '@/lib/constants';
 import { formatLongNumber } from '@/lib/format';
 import { displayedTrend } from '@/stellog/demo-series';
 import type { LedgerRow } from '@/stellog/ledger';
-import { propertyLabel, type OperatorProject } from '@/stellog/operator-report';
+import type { OperatorProject } from '@/stellog/operator-report';
+import type { ProjectBreakdown } from '@/stellog/project-view';
 import { isReadOnlyOperator } from '@/stellog/project-nav';
 import { WebsiteAddButton } from '../../websites/WebsiteAddButton';
 import { useProjectView } from './useProjectView';
@@ -36,23 +35,28 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
 
   return (
     <PageBody>
-      <Column margin="2" gap="6">
-        {projectQuery.isLoading && <OverviewShimmer />}
+      <Column margin="2" gap="4">
+        {projectQuery.isLoading && (
+          <LoadingPanel isLoading minHeight="360px">
+            <span />
+          </LoadingPanel>
+        )}
         {projectQuery.error && <p className="stellog-overview-note">This project could not be loaded.</p>}
         {project && (
-          <PageHeader
-            title={project.name}
-            mark={<ProjectMark name={project.name} domain={project.domain} />}
-          >
-            <span className="stellog-property-label">
-              ({propertyLabel(project.sites, project.apis)})
-            </span>
-          </PageHeader>
+          <header className="stellog-project-head">
+            <ProjectMark name={project.name} domain={project.domain} />
+            <div>
+              <h1>{project.name}</h1>
+              <p>{propertyLine(project.sites, project.apis)}</p>
+            </div>
+          </header>
         )}
         {project && (
           <OverviewLayout
             projectId={projectId}
             project={project}
+            series={view?.series ?? []}
+            audience={view?.audience}
             siteId={site?.id}
             apiId={api?.id}
             canAdd={canAdd}
@@ -67,6 +71,8 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
 function OverviewLayout({
   projectId,
   project,
+  series,
+  audience,
   siteId,
   apiId,
   canAdd,
@@ -74,12 +80,16 @@ function OverviewLayout({
 }: {
   projectId: string;
   project: OperatorProject;
+  series: Array<{ t: string; site: number; visitors: number; api: number }>;
+  audience?: ProjectBreakdown;
   siteId?: string;
   apiId?: string;
   canAdd: boolean;
   empty: boolean;
 }) {
+  const { dateRange } = useDateRange();
   const websiteId = siteId ?? apiId;
+  const hourly = dateRange.endDate.getTime() - dateRange.startDate.getTime() <= 2 * 86400000;
 
   return (
     <div className="stellog-overview">
@@ -99,17 +109,15 @@ function OverviewLayout({
       ) : (
         <>
           <MetricRow project={project} siteId={siteId} />
-          {siteId && (
-            <Panel minHeight="520px">
-              <Row justifyContent="end">
-                <UnitFilter />
-              </Row>
-              <WebsiteChart websiteId={siteId} />
-            </Panel>
-          )}
+          <TrafficChart
+            points={series}
+            start={dateRange.startDate}
+            end={dateRange.endDate}
+            unit={hourly ? 'hour' : 'day'}
+            metrics={['api', 'pageviews', 'visitors']}
+          />
           {siteId && <RecentActivity projectId={projectId} siteId={siteId} />}
-          {siteId && <WebsitePanels websiteId={siteId} />}
-          {siteId && <ExpandedViewModal websiteId={siteId} />}
+          {audience && <ProjectAudience audience={audience} />}
         </>
       )}
     </div>
@@ -130,24 +138,24 @@ function MetricRow({ project, siteId }: { project: OperatorProject; siteId?: str
   const api = project.apis > 0;
 
   return (
-    <div className="stellog-overview-metrics">
+    <div className="stellog-cards">
       <StatCard
         label="Visitors"
         empty={!site}
         value={formatLongNumber(project.visitors)}
-        trend={trendParts(project.visitorsGrowth, project.visitors, project.visitorsPrevious)}
+        trend={trendText(project.visitorsGrowth, project.visitors, project.visitorsPrevious)}
       />
       <StatCard
         label="Pageviews"
         empty={!site}
         value={formatLongNumber(project.pageviews)}
-        trend={trendParts(project.pageviewsGrowth, project.pageviews, project.pageviewsPrevious)}
+        trend={trendText(project.pageviewsGrowth, project.pageviews, project.pageviewsPrevious)}
       />
       <StatCard
         label="API requests"
         empty={!api}
         value={formatLongNumber(project.requests)}
-        trend={trendParts(project.requestsGrowth, project.requests, project.requestsPrevious)}
+        trend={trendText(project.requestsGrowth, project.requests, project.requestsPrevious)}
         detail={apiDetail(project)}
       />
       <StatCard
@@ -157,7 +165,7 @@ function MetricRow({ project, siteId }: { project: OperatorProject; siteId?: str
         value={walletCount.toLocaleString()}
         trend={
           previous.data
-            ? trendParts(walletGrowth(walletCount, walletPrevious), walletCount, walletPrevious)
+            ? trendText(walletGrowth(walletCount, walletPrevious), walletCount, walletPrevious)
             : null
         }
       />
@@ -173,6 +181,7 @@ function RecentActivity({ projectId, siteId }: { projectId: string; siteId: stri
       websiteId={siteId}
       summary="none"
       limit={5}
+      columns="activity"
       header={
         <div className="stellog-overview-card-head">
           <h2>Recent activity</h2>
@@ -195,48 +204,28 @@ function StatCard({
 }: {
   label: string;
   value?: string;
-  trend?: { text: string; up: boolean } | null;
+  trend?: string | null;
   detail?: string;
   empty?: boolean;
   loading?: boolean;
 }) {
   return (
-    <section className="stellog-overview-card stellog-stat">
-      <div className="stellog-stat-label">{label}</div>
+    <article className="stellog-card stellog-metric">
+      <span>{label}</span>
       {empty ? (
-        <div className="stellog-stat-empty">Not connected</div>
+        <strong className="stellog-stat-empty">Not connected</strong>
       ) : loading ? (
-        <div className="stellog-shimmer" style={{ height: 28, width: '60%' }} />
+        <strong>—</strong>
       ) : (
         <>
-          <div className="stellog-stat-row">
-            <div className="stellog-stat-value">{value}</div>
-            {trend && trend.text !== '—' && trend.text !== 'new' && (
-              <span className={trend.up ? 'stellog-delta stellog-delta-up' : 'stellog-delta'}>
-                {trend.up ? <ChevronUp size={12} /> : trend.text.startsWith('-') ? <ChevronDown size={12} /> : null}
-                {trend.text}
-              </span>
-            )}
-          </div>
-          {detail && <div className="stellog-stat-detail">{detail}</div>}
+          <p>
+            <strong>{value}</strong>
+            {trend && trend !== '—' && trend !== 'new' ? <em>{trend}</em> : null}
+          </p>
+          {detail ? <small>{detail}</small> : null}
         </>
       )}
-    </section>
-  );
-}
-
-function OverviewShimmer() {
-  return (
-    <div className="stellog-overview" aria-hidden="true">
-      <div className="stellog-shimmer" style={{ height: 36, width: 180 }} />
-      <div className="stellog-shimmer" style={{ height: 14, width: 110 }} />
-      <div className="stellog-overview-metrics">
-        {Array.from({ length: 4 }, (_, index) => (
-          <div key={index} className="stellog-shimmer stellog-stat-shimmer" />
-        ))}
-      </div>
-      <div className="stellog-shimmer" style={{ height: 280 }} />
-    </div>
+    </article>
   );
 }
 
@@ -266,11 +255,11 @@ function walletGrowth(current: number, previous: number) {
   return (current - previous) / previous;
 }
 
-function trendParts(growth: number | null, current: number, previous: number) {
+function trendText(growth: number | null, current: number, previous: number) {
   const text = formatTrend(growth, current, previous);
   const shown = displayedTrend(growth);
-  const pct = shown == null ? 0 : Math.round(shown * 100);
-  return { text, up: pct > 0 && text !== 'new' && text !== '—' };
+  if (shown == null || text === 'new' || text === '—') return text;
+  return text;
 }
 
 function apiDetail(project: OperatorProject) {
@@ -279,19 +268,42 @@ function apiDetail(project: OperatorProject) {
 }
 
 function ProjectMark({ name, domain }: { name: string; domain: string | null }) {
-  if (domain) {
-    return (
-      <span className="stellog-project-mark">
-        <Favicon domain={domain} />
-      </span>
-    );
-  }
   const letter = name.trim().charAt(0).toUpperCase() || '?';
   return (
-    <span className="stellog-project-mark stellog-project-initial" aria-hidden="true">
-      {letter}
+    <span className="stellog-project-letter">
+      {domain ? <LogoOrLetter domain={domain} letter={letter} /> : letter}
     </span>
   );
+}
+
+function LogoOrLetter({ domain, letter }: { domain: string; letter: string }) {
+  const [logo, setLogo] = useState(false);
+  return (
+    <>
+      <Favicon
+        domain={domain}
+        width={32}
+        height={32}
+        onLoad={event => {
+          const image = event.currentTarget;
+          const wide = image.naturalWidth > image.naturalHeight * 1.35;
+          if (image.naturalWidth >= 24 && image.naturalHeight >= 24 && !wide) setLogo(true);
+        }}
+        onError={() => setLogo(false)}
+        style={{ display: logo ? 'block' : 'none' }}
+      />
+      {logo ? null : letter}
+    </>
+  );
+}
+
+function propertyLine(sites: number, apis: number) {
+  const site = sites === 1 ? '1 site' : `${sites} sites`;
+  const api = apis === 1 ? '1 API' : `${apis} APIs`;
+  if (sites > 0 && apis > 0) return `${site} · ${api}`;
+  if (sites > 0) return site;
+  if (apis > 0) return api;
+  return 'No properties';
 }
 
 function ledgerHref(projectId: string, date: unknown) {

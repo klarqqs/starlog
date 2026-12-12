@@ -32,6 +32,102 @@ async function login() {
   return body.token;
 }
 
+const FOCUS = ['Pipeline', 'Sava', 'JetPad', 'XCCY'];
+
+function zonedMidnight(timeZone: string, date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(date);
+  const value = (type: string) => Number(parts.find(part => part.type === type)?.value);
+  const zonedAsUtc = Date.UTC(
+    value('year'),
+    value('month') - 1,
+    value('day'),
+    value('hour'),
+    value('minute'),
+    value('second'),
+  );
+  const offset = zonedAsUtc - date.getTime();
+  return new Date(Date.UTC(value('year'), value('month') - 1, value('day')) - offset);
+}
+
+function sumPoints(points: Array<{ y?: number; requests?: number }> | undefined) {
+  return (points ?? []).reduce((sum, point) => sum + Number(point.requests ?? point.y ?? 0), 0);
+}
+
+async function assertSeries(
+  headers: { authorization: string },
+  rows: Row[],
+  startAt: number,
+  endAt: number,
+  unit: string,
+  label: string,
+) {
+  const focus = FOCUS.map(name => rows.find(row => row.name === name));
+  let mismatches = 0;
+  console.log(`${label}`);
+  for (let index = 0; index < FOCUS.length; index += 1) {
+    const name = FOCUS[index];
+    const row = focus[index];
+    if (!row) {
+      mismatches += 1;
+      console.log(`${label}\t${name}\tmissing from the list`);
+      continue;
+    }
+    const projectId = row.id.replace(/^team:/, '');
+    const detailResponse = await fetch(
+      `${base}/api/projects/${projectId}?startAt=${startAt}&endAt=${endAt}&unit=${unit}`,
+      { headers },
+    );
+    const detail = (await detailResponse.json()) as {
+      project?: Row;
+      sites?: Array<{ id: string }>;
+      apis?: Array<{ id: string }>;
+    };
+    const page = detail.project;
+    const problems: string[] = [];
+    if (!page) problems.push(`detail ${detailResponse.status}`);
+    if (page && page.requests !== row.requests) problems.push(`detail requests ${page.requests}`);
+    if (page && page.pageviews !== row.pageviews) problems.push(`detail pageviews ${page.pageviews}`);
+    const apiId = detail.apis?.[0]?.id;
+    const siteId = detail.sites?.[0]?.id;
+    if (!apiId) problems.push('no api');
+    else {
+      const metrics = (await (
+        await fetch(
+          `${base}/api/websites/${apiId}/api-metrics?startAt=${startAt}&endAt=${endAt}&unit=${unit}`,
+          { headers },
+        )
+      ).json()) as { series?: Array<{ y?: number }>; points?: Array<{ requests?: number }> };
+      const requests = sumPoints(metrics.points?.length ? metrics.points : metrics.series);
+      if (requests !== row.requests) problems.push(`series requests ${requests}`);
+    }
+    if (!siteId) problems.push('no site');
+    else {
+      const pages = (await (
+        await fetch(
+          `${base}/api/websites/${siteId}/pageviews?startAt=${startAt}&endAt=${endAt}&unit=${unit}&timezone=America%2FLos_Angeles`,
+          { headers },
+        )
+      ).json()) as { pageviews?: Array<{ y?: number }> };
+      const views = sumPoints(pages.pageviews);
+      if (views !== row.pageviews) problems.push(`series pageviews ${views}`);
+    }
+    if (problems.length > 0) mismatches += 1;
+    console.log(
+      `${name}\trequests ${row.requests}\tpageviews ${row.pageviews}\t${problems.join(', ') || 'ok'}`,
+    );
+  }
+  return mismatches;
+}
+
 function close(left: number | null, right: number | null, tolerance: number) {
   if (left === null || right === null) return left === right;
   return Math.abs(left - right) <= tolerance;
@@ -86,6 +182,20 @@ async function main() {
     console.log('Starlog is still on the operator list');
     mismatches += 1;
   }
+
+  mismatches += await assertSeries(headers, listed.projects, start, end, 'day', '30-day series');
+  const todayStart = zonedMidnight('America/Los_Angeles');
+  const todayEnd = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000 - 1);
+  const todayUrl = `${base}/api/admin/projects?startAt=${todayStart.getTime()}&endAt=${todayEnd.getTime()}&unit=hour&status=all&sort=requests&order=desc`;
+  const today = (await (await fetch(todayUrl, { headers })).json()) as { projects: Row[] };
+  mismatches += await assertSeries(
+    headers,
+    today.projects,
+    todayStart.getTime(),
+    todayEnd.getTime(),
+    'hour',
+    'today hourly',
+  );
   if (mismatches > 0) {
     console.log(`${mismatches} mismatches`);
     process.exit(1);

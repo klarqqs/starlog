@@ -18,7 +18,7 @@ export function ApiKeysPage() {
   return (
     <PageBody>
       <Column gap="6">
-        <PageHeader title={t(labels.apiKeys)}>
+        <PageHeader title={t(labels.apiKeys)} showBorder={false}>
           <ApiKeyAddButton />
         </PageHeader>
         <Panel>

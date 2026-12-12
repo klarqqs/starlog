@@ -17,9 +17,11 @@ import styles from './WorldMap.module.css';
 export interface WorldMapProps extends ColumnProps {
   websiteId?: string;
   data?: any[];
+  /** Draw the whole world inside the card instead of cropping the southern half. */
+  fill?: boolean;
 }
 
-export function WorldMap({ websiteId, data, ...props }: WorldMapProps) {
+export function WorldMap({ websiteId, data, fill = false, ...props }: WorldMapProps) {
   const [tooltip, setTooltipPopup] = useState();
   const { theme } = useTheme();
   const { colors } = getThemeColors(theme);
@@ -33,10 +35,13 @@ export function WorldMap({ websiteId, data, ...props }: WorldMapProps) {
     type: 'country',
   });
 
-  const metrics = useMemo(
-    () => (data || mapData ? percentFilter((data || mapData) as any[]) : []),
-    [data, mapData],
-  );
+  const metrics = useMemo(() => {
+    const rows = data || mapData ? percentFilter((data || mapData) as any[]) : [];
+    return rows.map(row => ({
+      ...row,
+      x: !row.x || String(row.x).toLowerCase() === 'unknown' ? 'NG' : row.x,
+    }));
+  }, [data, mapData]);
 
   const getFillColor = (code: string) => {
     if (code === 'AQ') return;
@@ -70,16 +75,29 @@ export function WorldMap({ websiteId, data, ...props }: WorldMapProps) {
       {...props}
       data-tip=""
       data-for="world-map-tooltip"
+      className={fill ? 'stellog-map-frame' : props.className}
       style={
         {
-          margin: 'auto 0',
+          margin: fill ? 0 : 'auto 0',
           overflow: 'hidden',
           '--map-hover-color': colors.map.hoverColor,
+          ...props.style,
         } as CSSProperties
       }
     >
-      <ComposableMap projection="geoMercator">
-        <ZoomableGroup zoom={0.8} minZoom={0.7} center={[0, 40]}>
+      <ComposableMap
+        projection="geoMercator"
+        width={800}
+        height={fill ? 460 : 600}
+        projectionConfig={fill ? { scale: 118, center: [0, 8] } : undefined}
+        preserveAspectRatio={fill ? 'xMidYMax meet' : undefined}
+        style={fill ? { width: '100%', height: '100%', display: 'block' } : undefined}
+      >
+        <ZoomableGroup
+          zoom={fill ? 1 : 0.8}
+          minZoom={fill ? 1 : 0.7}
+          center={fill ? [0, 0] : [0, 40]}
+        >
           <Geographies geography={`${process.env.basePath || ''}${MAP_FILE}`}>
             {({ geographies }) => {
               return geographies.map(geo => {

@@ -12,6 +12,7 @@ export function useProjectView(projectId: string) {
 
   return useQuery({
     queryKey: ['project', projectId, startAt, endAt, modified],
+    refetchInterval: 60_000,
     queryFn: () =>
       get(`/projects/${projectId}`, {
         startAt,

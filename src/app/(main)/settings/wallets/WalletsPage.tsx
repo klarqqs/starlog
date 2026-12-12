@@ -1,30 +1,30 @@
 'use client';
-import { Button, Column, Row, Text } from '@umami/react-zen';
 import { useState } from 'react';
-import { EmptyCard } from '@/components/common/EmptyPlaceholder';
-import { PageHeader } from '@/components/common/PageHeader';
-import { Panel } from '@/components/common/Panel';
 import { useApi } from '@/components/hooks';
 import { signWallet, type WalletId } from '@/components/wallet-client';
+
+const WALLET_APPS = 'stellog.wallet-apps';
 
 export function WalletsPage() {
   const { get, post, useQuery } = useApi();
   const [note, setNote] = useState('');
   const query = useQuery({
     queryKey: ['wallets'],
-    queryFn: () => get('/me/wallets'),
+    queryFn: () => get('/me/wallets') as Promise<{ wallets: Array<{ publicKey: string }> }>,
   });
   const wallets = query.data?.wallets || [];
+  const apps = readApps();
 
   const link = async (walletId: WalletId) => {
     setNote('');
     try {
       const { signedTxXdr } = await signWallet(walletId);
-      await post('/me/wallets/link', { transaction: signedTxXdr });
+      const linked = (await post('/me/wallets/link', { transaction: signedTxXdr })) as { linked?: string };
+      if (linked?.linked) rememberApp(linked.linked, walletId);
       setNote('Wallet linked.');
       query.refetch();
-    } catch (e) {
-      setNote(e instanceof Error ? e.message : 'Could not link that wallet.');
+    } catch (reason) {
+      setNote(reason instanceof Error ? reason.message : 'Could not link that wallet.');
     }
   };
 
@@ -33,44 +33,82 @@ export function WalletsPage() {
     try {
       await post('/me/wallets/unlink', { address });
       query.refetch();
-    } catch (e) {
-      setNote(e instanceof Error ? e.message : 'Could not remove that wallet.');
+    } catch (reason) {
+      setNote(reason instanceof Error ? reason.message : 'Could not remove that wallet.');
     }
   };
 
   return (
-    <Column gap="6" width="100%">
-      <PageHeader title="Wallets">
-        <Row gap="2">
-          <Button variant="primary" onPress={() => link('freighter')}>
-            Link Freighter
-          </Button>
-          <Button onPress={() => link('xbull')}>Link xBull</Button>
-        </Row>
-      </PageHeader>
-      <Panel width="100%">
+    <div className="stellog-settings">
+      <header className="stellog-settings-head">
+        <h1>Wallets</h1>
+        <p>Stellar wallets connected to this account.</p>
+      </header>
+      <section className="stellog-card stellog-settings-card">
+        <div className="stellog-settings-row">
+          <div>
+            <h3>Connect</h3>
+            <p>Link a wallet you already use.</p>
+          </div>
+          <div className="stellog-settings-actions">
+            <button type="button" className="stellog-pill" onClick={() => link('freighter')}>
+              Freighter
+            </button>
+            <button type="button" className="stellog-pill" onClick={() => link('xbull')}>
+              xBull
+            </button>
+          </div>
+        </div>
         {wallets.length === 0 ? (
-          <EmptyCard title="No wallets" description="Link a wallet you already use." />
+          <div className="stellog-settings-row">
+            <div>
+              <h3>No wallets yet</h3>
+              <p>Freighter and xBull show up here after you connect them.</p>
+            </div>
+          </div>
         ) : (
-          <Column gap="3">
-            {wallets.map((wallet: { publicKey: string }) => (
-              <Row
-                key={wallet.publicKey}
-                alignItems="center"
-                justifyContent="space-between"
-                gap="3"
-                width="100%"
-              >
-                <Text truncate>{wallet.publicKey}</Text>
-                <Button variant="outline" onPress={() => unlink(wallet.publicKey)}>
-                  Remove
-                </Button>
-              </Row>
-            ))}
-          </Column>
+          wallets.map(wallet => {
+            const kind = apps[wallet.publicKey] === 'xbull' ? 'xBull' : apps[wallet.publicKey] === 'freighter' ? 'Freighter' : 'Wallet';
+            return (
+              <div key={wallet.publicKey} className="stellog-settings-row">
+                <div className="stellog-wallet-row">
+                  <span className="stellog-wallet-mark" aria-hidden="true">
+                    {kind === 'xBull' ? 'xB' : kind === 'Freighter' ? 'Fr' : 'W'}
+                  </span>
+                  <span>
+                    <strong>{kind}</strong>
+                    <em title={wallet.publicKey}>{shortKey(wallet.publicKey)}</em>
+                  </span>
+                </div>
+                <button type="button" className="stellog-pill" onClick={() => unlink(wallet.publicKey)}>
+                  Disconnect
+                </button>
+              </div>
+            );
+          })
         )}
-        {note ? <Text>{note}</Text> : null}
-      </Panel>
-    </Column>
+      </section>
+      {note ? <p className="stellog-settings-error">{note}</p> : null}
+    </div>
   );
+}
+
+function shortKey(value: string) {
+  if (value.length <= 12) return value;
+  return `${value.slice(0, 4)}…${value.slice(-4)}`;
+}
+
+function readApps(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  try {
+    return JSON.parse(localStorage.getItem(WALLET_APPS) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function rememberApp(address: string, kind: WalletId) {
+  const apps = readApps();
+  apps[address] = kind;
+  localStorage.setItem(WALLET_APPS, JSON.stringify(apps));
 }

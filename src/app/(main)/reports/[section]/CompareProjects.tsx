@@ -3,7 +3,7 @@
 import { Column, Text, Tooltip, TooltipTrigger } from '@umami/react-zen';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chart } from '@/components/charts/Chart';
-import { Favicon } from '@/components/common/Favicon';
+import { ProjectMark } from '@/components/common/ProjectMark';
 import { PageBody } from '@/components/common/PageBody';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
@@ -50,6 +50,24 @@ const METRIC_LABEL: Record<ChartMetric, string> = {
   p95: 'p95',
 };
 
+function chartBucket(iso: string, timeZone: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(date);
+  const value = (type: string) => parts.find(part => part.type === type)?.value ?? '00';
+  const hour = value('hour') === '24' ? '00' : value('hour');
+  return `${value('year')}-${value('month')}-${value('day')}T${hour}:${value('minute')}:${value('second')}.000Z`;
+}
+
 const crosshairPlugin = {
   id: 'stellogCompareCrosshair',
   afterDatasetsDraw(chart: { ctx: CanvasRenderingContext2D; chartArea?: { top: number; bottom: number }; getActiveElements: () => Array<{ element: { x: number } }> }) {
@@ -89,6 +107,7 @@ export function CompareProjects() {
 
   const operatorQuery = useQuery({
     queryKey: ['compare-projects', startAt, endAt, unit],
+    refetchInterval: 60_000,
     queryFn: () =>
       get('/admin/projects', { startAt, endAt, unit, status: 'all', sort: 'requests', order: 'desc' }) as Promise<{
         projects: OperatorRow[];
@@ -199,7 +218,8 @@ export function CompareProjects() {
   return (
     <PageBody>
       <Column margin="2" gap="6">
-        <PageHeader title="Compare" description="Pick up to 4 projects to see them side by side.">
+        <Column gap="4">
+        <PageHeader title="Compare" description="Pick up to 4 projects to see them side by side." showBorder={false} compact>
           <DateFilter value={value} onChange={setValue} showAllTime={false} />
         </PageHeader>
         <div className="stellog-compare-bar">
@@ -209,7 +229,7 @@ export function CompareProjects() {
               ))
             : selected.map(project => (
                 <button key={project.id} type="button" className="stellog-compare-chip" onClick={() => toggle(project.id)}>
-                  <span className="stellog-compare-dot" style={{ background: colorFor(project.id, projects) }} />
+                  <ProjectMark name={project.name} domain={project.domain} />
                   <b>{project.name}</b>
                   <X size={14} />
                 </button>
@@ -249,7 +269,7 @@ export function CompareProjects() {
                           if (!blocked) toggle(project.id);
                         }}
                       >
-                        <Favicon domain={project.domain} />
+                        <ProjectMark name={project.name} domain={project.domain} />
                         <span>
                           <strong>{project.name}</strong>
                           <small>
@@ -272,6 +292,7 @@ export function CompareProjects() {
             </div>
           )}
         </div>
+        </Column>
         {selected.length === 1 && <p className="stellog-compare-hint">Add another project to compare.</p>}
         {selected.map(project => (
           <ProjectSeries
@@ -303,7 +324,7 @@ export function CompareProjects() {
           <>
             <Panel>
               <div className="stellog-compare-head">
-                <h2>{METRIC_LABEL[metric]} per {unit === 'hour' || unit === 'minute' ? 'hour' : 'day'}</h2>
+                <h2>{chartTitle(metric, unit)}</h2>
                 <div className="stellog-compare-metrics">
                   {(Object.keys(METRIC_LABEL) as ChartMetric[]).map(key => (
                     <button key={key} type="button" aria-pressed={metric === key} onClick={() => setMetric(key)}>
@@ -341,7 +362,8 @@ export function CompareProjects() {
                       <tr key={project.id} onClick={() => openProject(project)}>
                         <td>
                           <span className="stellog-compare-name" style={{ justifyContent: 'flex-start' }}>
-                            <span className="stellog-compare-dot" style={{ background: colorFor(project.id, projects) }} />
+                            <ProjectMark name={project.name} domain={project.domain} />
+                            <span className="stellog-compare-dot" style={{ background: colorFor(project, projects) }} />
                             {project.name}
                           </span>
                         </td>
@@ -394,10 +416,39 @@ function ordered(projects: Project[], chosen: string[]) {
   });
 }
 
-function colorFor(id: string, catalog: Project[]) {
-  const index = Math.max(0, [...catalog].map(project => project.id).sort().indexOf(id));
-  const hue = Math.round((index * 360) / Math.max(catalog.length, 1));
-  return `hsl(${hue} 68% 62%)`;
+const PROJECT_COLOR: Record<string, string> = {
+  Pipeline: '#4C8DFF',
+  Sava: '#F5A04A',
+  JetPad: '#2EC4B6',
+  XCCY: '#E85DFF',
+};
+
+const AXIS_FONT = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const SURFACE = '#191919';
+
+function colorFor(project: { id: string; name: string }, catalog: Project[]) {
+  if (PROJECT_COLOR[project.name]) return PROJECT_COLOR[project.name];
+  const index = Math.max(0, [...catalog].map(item => item.id).sort().indexOf(project.id));
+  return `hsl(${Math.round((index * 137) % 360)} 62% 62%)`;
+}
+
+function bucketLabel(value: string, unit: string) {
+  if (unit !== 'hour' && unit !== 'minute') return value;
+  const match = /^(\d{4})-(\d{2})-(\d{2}) (\d{2})(?::(\d{2}))?$/.exec(value);
+  if (!match) return value;
+  const date = new Date(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+    Number(match[4]),
+    Number(match[5] ?? 0),
+  );
+  return date.toLocaleTimeString('en-US', { hour: 'numeric' });
+}
+
+function chartTitle(metric: ChartMetric, unit: string) {
+  const grain = unit === 'hour' || unit === 'minute' ? 'hour' : 'day';
+  return `${METRIC_LABEL[metric]} per ${grain}`;
 }
 
 function CompareChart({
@@ -419,26 +470,37 @@ function CompareChart({
   unit: string;
   locale: string;
 }) {
-  const [tooltip, setTooltip] = useState<{ x: number; y: number; title: string; rows: Array<{ name: string; color: string; value: string }> } | null>(null);
+  const [tooltip, setTooltip] = useState<{ x: number; y: number; title: string; rows: Array<{ name: string; color: string; value: string; amount: number }> } | null>(null);
   const ready = projects.every(project => series[project.id]);
+  const plotEnd = !end ? end : unit === 'hour' || unit === 'minute' ? new Date(Math.min(end.getTime(), Date.now())) : end;
   const chartData = useMemo(() => {
-    if (!ready || !start || !end) return { datasets: [] };
+    if (!ready || !start || !plotEnd) return { datasets: [] };
     return {
-      datasets: projects.map(project => ({
-        label: '',
-        projectName: project.name,
-        data: generateTimeSeries(series[project.id][metric], start, end, unit, locale),
-        borderColor: colorFor(project.id, catalog),
-        backgroundColor: colorFor(project.id, catalog),
-        borderWidth: 2,
-        pointRadius: 0,
-        pointHoverRadius: 3,
-        tension: 0.35,
-        fill: false,
-        spanGaps: true,
-      })),
+      datasets: projects.map(project => {
+        const color = colorFor(project, catalog);
+        const data = generateTimeSeries(series[project.id][metric], start, plotEnd, unit, locale);
+        const last = lastValueIndex(data);
+        return {
+          label: '',
+          projectName: project.name,
+          data,
+          borderColor: color,
+          backgroundColor: color,
+          borderWidth: 2,
+          borderJoinStyle: 'round' as const,
+          borderCapStyle: 'round' as const,
+          pointRadius: (ctx: { dataIndex: number }) => (ctx.dataIndex === last ? 4 : 0),
+          pointHoverRadius: (ctx: { dataIndex: number }) => (ctx.dataIndex === last ? 4 : 3),
+          pointBorderWidth: (ctx: { dataIndex: number }) => (ctx.dataIndex === last ? 2 : 0),
+          pointBackgroundColor: color,
+          pointBorderColor: SURFACE,
+          tension: 0.35,
+          fill: false,
+          spanGaps: false,
+        };
+      }),
     };
-  }, [ready, projects, catalog, series, metric, start, end, unit, locale]);
+  }, [ready, projects, catalog, series, metric, start, plotEnd, unit, locale]);
   const renderXLabel = useMemo(() => renderDateLabels(unit, locale), [unit, locale]);
   const onTooltip = useCallback(
     (model: { tooltip?: { opacity: number; caretX: number; caretY: number; dataPoints?: Array<{ dataset: { projectName?: string; borderColor?: string }; raw?: { y?: number | null } }> } }) => {
@@ -450,12 +512,18 @@ function CompareChart({
       setTooltip({
         x: tip.caretX,
         y: tip.caretY,
-        title: String((tip.dataPoints[0].raw as { x?: string } | undefined)?.x || ''),
-        rows: tip.dataPoints.map(point => ({
-          name: point.dataset.projectName || '',
-          color: String(point.dataset.borderColor || ''),
-          value: formatChartValue(metric, point.raw?.y ?? null),
-        })),
+        title: bucketLabel(String((tip.dataPoints[0].raw as { x?: string } | undefined)?.x || ''), unit),
+        rows: tip.dataPoints
+          .map(point => {
+            const amount = point.raw?.y ?? null;
+            return {
+              name: point.dataset.projectName || '',
+              color: String(point.dataset.borderColor || ''),
+              value: formatChartValue(metric, amount),
+              amount: amount ?? Number.NEGATIVE_INFINITY,
+            };
+          })
+          .sort((left, right) => right.amount - left.amount),
       });
     },
     [metric, unit, locale],
@@ -463,31 +531,37 @@ function CompareChart({
   const chartOptions = useMemo(
     () => ({
       interaction: { mode: 'index', intersect: false },
+      layout: { padding: { top: 10, right: 12 } },
       plugins: { tooltip: { intersect: false } },
       scales: {
         x: {
           type: 'timeseries',
           min: formatDate(start, DATE_FORMATS[unit], locale),
-          max: formatDate(end, DATE_FORMATS[unit], locale),
+          max: formatDate(plotEnd, DATE_FORMATS[unit], locale),
           offset: true,
           grid: { display: false },
           border: { display: false },
-          ticks: { color: 'rgba(255,255,255,0.55)', maxRotation: 0, autoSkip: true, callback: renderXLabel },
-        },
-        y: {
-          min: 0,
-          beginAtZero: true,
-          grid: { color: 'rgba(255,255,255,0.06)' },
-          border: { display: false },
+          time: unit === 'hour' ? { unit: 'hour', stepSize: 4, round: 'hour' } : undefined,
           ticks: {
             color: 'rgba(255,255,255,0.55)',
-            maxTicksLimit: 6,
-            callback: (value: number) => formatChartValue(metric, Number(value)),
+            font: { family: AXIS_FONT, size: 11 },
+            maxRotation: 0,
+            autoSkip: false,
+            maxTicksLimit: unit === 'hour' ? 7 : 8,
+            stepSize: unit === 'hour' ? 4 : undefined,
+            callback: (value: number | string, index: number, ticks: Array<{ value?: number }>) => {
+              const raw = ticks?.[index]?.value ?? value;
+              const date = new Date(typeof raw === 'number' ? raw : Number(raw));
+              if (Number.isNaN(date.getTime())) return renderXLabel(String(value), index, ticks);
+              if (unit === 'hour' && date.getHours() % 4 !== 0) return '';
+              return unit === 'hour' ? date.toLocaleTimeString('en-US', { hour: 'numeric' }) : renderXLabel(String(value), index, ticks);
+            },
           },
         },
+        y: yScale(metric, chartData.datasets),
       },
     }),
-    [start, end, renderXLabel, metric, unit, locale],
+    [start, plotEnd, renderXLabel, metric, unit, locale, chartData.datasets],
   );
 
   if (!ready || !start || !end) return <div className="stellog-shimmer" style={{ height: 280 }} />;
@@ -516,6 +590,38 @@ function CompareChart({
       )}
     </div>
   );
+}
+
+function lastValueIndex(data: Array<{ y?: number | null }>) {
+  for (let index = data.length - 1; index >= 0; index -= 1) {
+    if (typeof data[index]?.y === 'number') return index;
+  }
+  return -1;
+}
+
+function yScale(metric: ChartMetric, datasets: Array<{ data?: Array<{ y?: number | null }> }>) {
+  const values = datasets.flatMap(dataset =>
+    (dataset.data ?? [])
+      .map(point => point.y)
+      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value)),
+  );
+  const ticks = {
+    color: 'rgba(255,255,255,0.55)',
+    font: { family: AXIS_FONT, size: 11 },
+    maxTicksLimit: 6,
+    callback: (value: number) => formatChartValue(metric, Number(value)),
+  };
+  const grid = { color: 'rgba(255,255,255,0.06)' };
+  const border = { display: false };
+  if (!values.length) return { min: 0, ticks, grid, border };
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  if (metric === 'requests' || metric === 'pageviews') {
+    return { min: 0, max: max === 0 ? 1 : max * 1.1, beginAtZero: true, ticks, grid, border };
+  }
+  const span = max - min;
+  const pad = span > 0 ? span * 0.1 : Math.abs(max) * 0.1 || 0.01;
+  return { min: Math.max(0, min - pad), max: max + pad, beginAtZero: false, ticks, grid, border };
 }
 
 function formatChartValue(metric: ChartMetric, value: number | null) {
@@ -574,14 +680,17 @@ function ProjectSeries({
     (view.isFetched && (!siteId || pages.isFetched || pages.isError) && (!apiId || api.isFetched || api.isError));
   const payload = useMemo<Series | null>(() => {
     if (!ready) return null;
-    const points = api.data?.points ?? [];
+    const points = (api.data?.points ?? []).map(point => ({ ...point, x: chartBucket(point.x, timezone) }));
+    const requestSeries = points.length
+      ? points.map(point => ({ x: point.x, y: point.requests }))
+      : (api.data?.series ?? []).map(point => ({ ...point, x: chartBucket(point.x, timezone) }));
     return {
       pageviews: pages.data?.pageviews ?? [],
-      requests: points.length ? points.map(point => ({ x: point.x, y: point.requests })) : api.data?.series ?? [],
+      requests: requestSeries,
       errorRate: points.map(point => ({ x: point.x, y: point.requests === 0 ? 0 : point.errors / point.requests })),
       p95: points.filter(point => point.p95 != null).map(point => ({ x: point.x, y: point.p95 as number })),
     };
-  }, [ready, pages.data, api.data]);
+  }, [ready, pages.data, api.data, timezone]);
 
   useEffect(() => {
     if (payload) onSeries(project.id, payload);

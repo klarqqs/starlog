@@ -12,7 +12,7 @@ export function PreferencesPage() {
   return (
     <PageBody>
       <Column gap="6">
-        <PageHeader title={t(labels.preferences)} />
+        <PageHeader title={t(labels.preferences)} showBorder={false} />
         <Panel>
           <PreferenceSettings />
         </Panel>

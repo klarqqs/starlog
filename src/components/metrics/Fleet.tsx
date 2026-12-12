@@ -2,7 +2,7 @@
 
 import { Row } from '@umami/react-zen';
 import { useRouter } from 'next/navigation';
-import { Favicon } from '@/components/common/Favicon';
+import { ProjectMark } from '@/components/common/ProjectMark';
 import { formatLongNumber } from '@/lib/format';
 import { displayedTrend } from '@/stellog/demo-series';
 
@@ -81,7 +81,17 @@ export function FleetTable({
       <div className="stellog-overview-card-head stellog-fleet-head">
         <h2>{title}</h2>
         {viewAllHref && (
-          <a className="stellog-overview-link" href={viewAllHref}>
+          <a
+            className="stellog-overview-link"
+            href={viewAllHref}
+            onClick={event => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+                return;
+              }
+              event.preventDefault();
+              router.push(viewAllHref);
+            }}
+          >
             View all
           </a>
         )}
@@ -108,7 +118,7 @@ export function FleetTable({
             >
               <td>
                 <Row gap="2" alignItems="center">
-                  <Favicon domain={row.domain} />
+                  <ProjectMark name={row.name} domain={row.domain ?? null} />
                   {row.name}
                 </Row>
               </td>

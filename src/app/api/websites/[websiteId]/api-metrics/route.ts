@@ -27,7 +27,7 @@ export async function GET(
     return badRequest({ message: 'endAt must be after startAt.' });
   }
   if (query.endAt - query.startAt > MAX_METRICS_RANGE_MS) {
-    return badRequest({ message: 'Date range cannot exceed one year.' });
+    return badRequest({ message: 'Date range cannot exceed ten years.' });
   }
 
   return json(

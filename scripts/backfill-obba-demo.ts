@@ -16,7 +16,17 @@ const countries = ['US', 'DE', 'NG', 'BR', 'SG', 'JP', 'GB', 'KR'];
 const browsers = ['chrome', 'firefox', 'safari', 'edge'];
 const systems = ['Windows', 'Mac OS', 'Android', 'iOS'];
 const devices = ['desktop', 'mobile', 'tablet'];
-const referrers = ['stellar.org', 'google.com', 'github.com', 'duckduckgo.com', ''];
+const referrers = ['google.com', 'stellar.org', 'github.com', 'duckduckgo.com'];
+const cities: Record<string, string> = {
+  US: 'New York',
+  DE: 'Berlin',
+  NG: 'Lagos',
+  BR: 'Sao Paulo',
+  SG: 'Singapore',
+  JP: 'Tokyo',
+  GB: 'London',
+  KR: 'Seoul',
+};
 const paths = ['/', '/pricing', '/accounts', '/docs', '/blog'];
 
 function dayStart(day: number) {
@@ -64,6 +74,8 @@ async function main() {
               return date;
             })();
 
+      const country = countries[(INDEX + day + visitor) % countries.length]!;
+      const referrer = referrers[(day + visitor) % referrers.length]!;
       sessions.push({
         id: sessionId,
         websiteId: WEBSITE_ID,
@@ -71,7 +83,8 @@ async function main() {
         os: systems[(day + visitor) % systems.length],
         device: devices[(day + visitor) % devices.length],
         language: 'en-US',
-        country: countries[(INDEX + day + visitor) % countries.length],
+        country,
+        city: cities[country] ?? 'Unknown',
         distinctId: MARKER,
         createdAt: when,
       });
@@ -79,7 +92,6 @@ async function main() {
       const count = baseViews + (extra > 0 ? 1 : 0);
       if (extra > 0) extra -= 1;
       for (let view = 0; view < count; view += 1) {
-        const referrer = referrers[(day + visitor + view) % referrers.length];
         events.push({
           id: randomUUID(),
           websiteId: WEBSITE_ID,
@@ -87,7 +99,7 @@ async function main() {
           visitId: sessionId,
           createdAt: new Date(when.getTime() + view * 30_000),
           urlPath: paths[(visitor + view) % paths.length],
-          referrerDomain: referrer || null,
+          referrerDomain: referrer,
           pageTitle: 'Obba',
           eventType: 1,
           hostname: 'obba.dayfi.co',

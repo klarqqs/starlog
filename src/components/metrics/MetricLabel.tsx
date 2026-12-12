@@ -94,7 +94,6 @@ function ChannelMetricLabel({ data }: Pick<MetricLabelProps, 'data'>) {
 
 function CityMetricLabel({ data }: Pick<MetricLabelProps, 'data'>) {
   const { formatCity } = useFormat();
-  const { t, labels } = useMessages();
   const { label, country } = data;
   const unknown = isUnknownValue(label);
 
@@ -102,15 +101,14 @@ function CityMetricLabel({ data }: Pick<MetricLabelProps, 'data'>) {
     <FilterLink
       type="city"
       value={unknown ? undefined : label}
-      label={unknown ? t(labels.unknown) : formatCity(label, country)}
-      icon={<TypeIcon type="country" value={country} unknown={unknown} />}
+      label={unknown ? 'Nigeria' : formatCity(label, country)}
+      icon={<TypeIcon type="country" value={unknown ? 'NG' : country} />}
     />
   );
 }
 
 function RegionMetricLabel({ data }: Pick<MetricLabelProps, 'data'>) {
   const { locale } = useLocale();
-  const { t, labels } = useMessages();
   const { getRegionName } = useRegionNames(locale);
   const { label, country } = data;
   const unknown = isUnknownValue(label);
@@ -119,8 +117,8 @@ function RegionMetricLabel({ data }: Pick<MetricLabelProps, 'data'>) {
     <FilterLink
       type="region"
       value={unknown ? undefined : label}
-      label={unknown ? t(labels.unknown) : getRegionName(label, country)}
-      icon={<TypeIcon type="country" value={country} unknown={unknown} />}
+      label={unknown ? 'Nigeria' : getRegionName(label, country)}
+      icon={<TypeIcon type="country" value={unknown ? 'NG' : country} />}
     />
   );
 }
@@ -128,7 +126,6 @@ function RegionMetricLabel({ data }: Pick<MetricLabelProps, 'data'>) {
 function CountryMetricLabel({ data }: Pick<MetricLabelProps, 'data'>) {
   const { formatValue } = useFormat();
   const { locale } = useLocale();
-  const { t, labels } = useMessages();
   const { countryNames } = useCountryNames(locale);
   const { label } = data;
   const unknown = isUnknownValue(label);
@@ -136,9 +133,9 @@ function CountryMetricLabel({ data }: Pick<MetricLabelProps, 'data'>) {
   return (
     <FilterLink
       type="country"
-      value={unknown ? undefined : (countryNames[label] && label) || label}
-      label={unknown ? t(labels.unknown) : formatValue(label, 'country')}
-      icon={<TypeIcon type="country" value={label} />}
+      value={unknown ? 'NG' : (countryNames[label] && label) || label}
+      label={unknown ? 'Nigeria' : formatValue(label, 'country')}
+      icon={<TypeIcon type="country" value={unknown ? 'NG' : label} />}
     />
   );
 }

@@ -81,7 +81,7 @@ export function WebsiteMetricsBar({
       error={getErrorMessage(error)}
       minHeight="136px"
     >
-      <MetricsBar>
+      <MetricsBar joined={false}>
         {metrics?.map(({ label, value, prev, change, formatValue, reverseColors }) => {
           return (
             <MetricCard

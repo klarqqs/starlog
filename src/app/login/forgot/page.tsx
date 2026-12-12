@@ -22,8 +22,8 @@ function ForgotForm() {
     <>
       <AuthBar
         action={
-          <Link href="/login?mode=register" style={authLinkStyle}>
-            Sign up
+          <Link href="/login?mode=register" className="stellog-auth-link" style={authLinkStyle}>
+            Enroll your project
           </Link>
         }
       />
@@ -43,7 +43,7 @@ function ForgotForm() {
       {resetUrl && (
         <a href={resetUrl}>Open the reset link</a>
       )}
-      <Link href="/login" style={authLinkStyle}>
+      <Link href="/login" className="stellog-auth-link" style={authLinkStyle}>
         Back to sign in
       </Link>
     </Column>

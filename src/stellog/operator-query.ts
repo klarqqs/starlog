@@ -39,6 +39,6 @@ export const operatorMetricsQuery = z.object({
 
 export function metricsWindow(startAt: number, endAt: number) {
   if (endAt <= startAt) return 'endAt must be after startAt.';
-  if (endAt - startAt > MAX_METRICS_RANGE_MS) return 'Date range cannot exceed one year.';
+  if (endAt - startAt > MAX_METRICS_RANGE_MS) return 'Date range cannot exceed ten years.';
   return null;
 }

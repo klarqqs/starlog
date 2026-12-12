@@ -1,14 +1,10 @@
 'use client';
 
-import { Column, Grid, Heading, Row, Text, useTheme } from '@umami/react-zen';
-import { useCallback, useMemo } from 'react';
-import { WebsiteControls } from '@/app/(main)/websites/[websiteId]/WebsiteControls';
-import { BarChart } from '@/components/charts/BarChart';
-import { Panel } from '@/components/common/Panel';
-import { useApi, useDateRange, useLocale } from '@/components/hooks';
-import { renderDateLabels } from '@/lib/charts';
-import { getThemeColors } from '@/lib/colors';
-import { generateTimeSeries } from '@/lib/date';
+import { useState } from 'react';
+import { useApi, useDateRange } from '@/components/hooks';
+import { ApiSeriesChart } from '@/components/metrics/ApiSeriesChart';
+import { formatLatency, formatRate, formatTrend } from '@/components/metrics/Fleet';
+import { formatLongNumber } from '@/lib/format';
 
 type Latency = {
   p50: number | null;
@@ -17,219 +13,264 @@ type Latency = {
   p95Capped: boolean;
 };
 
+type ApiPoint = { x: string; requests: number; errors: number; p95: number | null };
+
 type TenantMetrics = Latency & {
   websiteId: string;
   unit: 'hour' | 'day';
   requests: number;
+  points: ApiPoint[];
   series: Array<{ x: string; y: number }>;
-  routes: Array<{ route: string; requests: number } & Latency>;
+  routes: Array<{ route: string; requests: number; errors: number } & Latency>;
   statuses: Array<{ statusCode: number; requests: number; share: number }>;
 };
+
+const GROUPS = [
+  { id: '2xx', label: '2xx', min: 200, max: 299, color: '#3dd68c' },
+  { id: '3xx', label: '3xx', min: 300, max: 399, color: 'rgba(255,255,255,0.38)' },
+  { id: '4xx', label: '4xx', min: 400, max: 499, color: '#d7a15a' },
+  { id: '5xx', label: '5xx', min: 500, max: 599, color: '#e07a7a' },
+] as const;
 
 export function ApiMetricsPage({ websiteId }: { websiteId: string }) {
   const { get, useQuery } = useApi();
   const { dateRange } = useDateRange();
   const unit = dateRange.unit;
-  const { locale, dateLocale } = useLocale();
-  const { theme } = useTheme();
-  const { colors } = useMemo(() => getThemeColors(theme), [theme]);
   const startAt = dateRange.startDate.getTime();
   const endAt = dateRange.endDate.getTime();
+  const length = endAt - startAt;
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['api-metrics', websiteId, startAt, endAt, unit],
     queryFn: () =>
+      get(`/websites/${websiteId}/api-metrics`, { startAt, endAt, unit }) as Promise<TenantMetrics>,
+  });
+  const previous = useQuery({
+    queryKey: ['api-metrics', websiteId, startAt - length, startAt, unit],
+    queryFn: () =>
       get(`/websites/${websiteId}/api-metrics`, {
-        startAt,
-        endAt,
+        startAt: startAt - length,
+        endAt: startAt - 1,
         unit,
       }) as Promise<TenantMetrics>,
   });
 
-  const chartData = useMemo(() => {
-    if (!data) return;
-    return {
-      datasets: [
-        {
-          label: 'Requests',
-          data: generateTimeSeries(
-            chartSeries(data.series, data.unit),
-            dateRange.startDate,
-            dateRange.endDate,
-            data.unit,
-            dateLocale,
-          ),
-          borderWidth: 1,
-          ...colors.chart.views,
-        },
-      ],
-    };
-  }, [data, dateRange.startDate, dateRange.endDate, dateLocale, colors.chart.views]);
-
-  const renderXLabel = useCallback(data ? renderDateLabels(data.unit, locale) : () => '', [
-    data,
-    locale,
-  ]);
-
   return (
-    <Column gap="3">
-      <WebsiteControls websiteId={websiteId} allowFilter={false} />
-      {isLoading && <Text>Loading API traffic.</Text>}
-      {error && <Text>API traffic could not be loaded.</Text>}
+    <>
+      {isLoading && !data && <MetricsShimmer />}
+      {error && <p className="stellog-overview-note">API traffic could not be loaded.</p>}
       {data && (
-        <Column gap="6">
-          <Grid columns={{ base: '1fr 1fr', md: 'repeat(4, 1fr)' }} gap="2">
-            <Stat label="Requests" value={data.requests.toLocaleString(dateLocale)} />
-            <Stat label="Error rate" value={errorRateLabel(data)} />
-            <Stat label="p50 latency" value={formatLatency(data.p50, data.p50Capped)} />
-            <Stat label="p95 latency" value={formatLatency(data.p95, data.p95Capped)} />
-          </Grid>
-          <Panel title="Request volume">
-            <BarChart
-              chartData={chartData}
-              unit={data.unit}
-              minDate={dateRange.startDate}
-              maxDate={dateRange.endDate}
-              height="320px"
-              renderXLabel={renderXLabel}
+        <>
+          <div className="stellog-cards">
+            <Stat
+              label="Requests"
+              value={formatLongNumber(data.requests)}
+              trend={requestTrend(data.requests, previous.data?.requests)}
             />
-          </Panel>
-          <Grid columns={{ base: '1fr', lg: '1.4fr 0.8fr' }} gap="2">
-            <Panel title="Routes">
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr>
-                    <Th>Route</Th>
-                    <Th align="right">Requests</Th>
-                    <Th align="right">p50</Th>
-                    <Th align="right">p95</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.routes.length === 0 && (
-                    <tr>
-                      <Td colSpan={4}>No API requests in this range.</Td>
-                    </tr>
-                  )}
-                  {data.routes.map(route => (
-                    <tr key={route.route}>
-                      <Td>{route.route}</Td>
-                      <Td align="right">{route.requests.toLocaleString(dateLocale)}</Td>
-                      <Td align="right">{formatLatency(route.p50, route.p50Capped)}</Td>
-                      <Td align="right">{formatLatency(route.p95, route.p95Capped)}</Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Panel>
-            <Panel title="Status codes">
-              <Column gap="2">
-                {data.statuses.length === 0 && <Text>No API requests in this range.</Text>}
-                {data.statuses.map(status => (
-                  <Column key={status.statusCode} gap="1">
-                    <Row justifyContent="space-between">
-                      <Text>{status.statusCode}</Text>
-                      <Text>
-                        {status.requests.toLocaleString(dateLocale)} ·{' '}
-                        {Math.round(status.share * 100)}%
-                      </Text>
-                    </Row>
-                    <div style={{ height: 8, background: 'var(--border-color, #e5e5e5)' }}>
-                      <div
-                        style={{
-                          height: '100%',
-                          width: `${Math.max(0, Math.min(100, status.share * 100))}%`,
-                          background:
-                            status.statusCode >= 500
-                              ? '#b42318'
-                              : status.statusCode >= 400
-                                ? '#b54708'
-                                : '#087443',
-                        }}
-                      />
-                    </div>
-                  </Column>
-                ))}
-              </Column>
-            </Panel>
-          </Grid>
-        </Column>
+            <Stat
+              label="Error rate"
+              value={data.requests ? formatRate(errorShare(data)) : '—'}
+              trend={
+                previous.data && previous.data.requests > 0
+                  ? pointTrend(errorShare(data) * 100, errorShare(previous.data) * 100, 'pts')
+                  : null
+              }
+            />
+            <Stat
+              label="p50 latency"
+              value={formatLatency(data.p50, data.p50Capped)}
+              trend={latencyTrend(data.p50, previous.data?.p50)}
+            />
+            <Stat
+              label="p95 latency"
+              value={formatLatency(data.p95, data.p95Capped)}
+              trend={latencyTrend(data.p95, previous.data?.p95)}
+            />
+          </div>
+          <ApiSeriesChart
+            points={data.points ?? []}
+            start={dateRange.startDate}
+            end={dateRange.endDate}
+            unit={data.unit}
+          />
+          <div className="stellog-api-split">
+            <RoutesCard routes={data.routes} />
+            <StatusCard statuses={data.statuses} total={data.requests} />
+          </div>
+        </>
       )}
-    </Column>
+    </>
   );
 }
 
-function errorRateLabel(data: TenantMetrics) {
-  if (!data.requests) return '—';
-  const errors = data.statuses
-    .filter(status => status.statusCode >= 500)
-    .reduce((sum, status) => sum + status.requests, 0);
-  return `${Math.round((errors / data.requests) * 1000) / 10}%`;
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, trend }: { label: string; value: string; trend?: string | null }) {
   return (
-    <Panel>
-      <Column gap="1">
-        <Text>{label}</Text>
-        <Heading>{value}</Heading>
-      </Column>
-    </Panel>
+    <article className="stellog-card stellog-metric">
+      <span>{label}</span>
+      <p>
+        <strong>{value}</strong>
+        {trend && trend !== '—' && trend !== 'new' ? <em>{trend}</em> : null}
+      </p>
+    </article>
   );
 }
 
-function Th({ children, align = 'left' }: { children: string; align?: 'left' | 'right' }) {
+function RoutesCard({ routes }: { routes: TenantMetrics['routes'] }) {
+  const rows = [...routes].sort((left, right) => right.requests - left.requests).slice(0, 5);
   return (
-    <th
-      style={{
-        textAlign: align,
-        fontWeight: 600,
-        padding: '8px 6px',
-        borderBottom: '1px solid var(--border-color, #e5e5e5)',
-      }}
-    >
-      {children}
-    </th>
+    <section className="stellog-card stellog-table-card">
+      <div className="stellog-overview-card-head">
+        <h2>Routes</h2>
+        <span>Top 5 by requests</span>
+      </div>
+      <div className="stellog-api-scroll">
+        <table className="stellog-table stellog-api-routes">
+          <thead>
+            <tr>
+              <th>Route</th>
+              <th>Requests</th>
+              <th>Errors</th>
+              <th>p50</th>
+              <th>p95</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={5}>No API requests in this range.</td>
+              </tr>
+            )}
+            {rows.map(route => {
+              const parts = routeParts(route.route);
+              const rate = route.requests ? route.errors / route.requests : 0;
+              return (
+                <tr key={route.route}>
+                  <td>
+                    <span className="stellog-route">
+                      <i className={`stellog-method ${parts.method === 'POST' ? 'write' : ''}`}>{parts.method}</i>
+                      <b className="stellog-path">{parts.path}</b>
+                    </span>
+                  </td>
+                  <td>{formatLongNumber(route.requests)}</td>
+                  <td>{route.requests ? formatRate(rate) : '—'}</td>
+                  <td>{formatLatency(route.p50, route.p50Capped)}</td>
+                  <td>{formatLatency(route.p95, route.p95Capped)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
-function Td({
-  children,
-  align = 'left',
-  colSpan,
+function StatusCard({
+  statuses,
+  total,
 }: {
-  children: string;
-  align?: 'left' | 'right';
-  colSpan?: number;
+  statuses: TenantMetrics['statuses'];
+  total: number;
 }) {
+  const [open, setOpen] = useState<string | null>(null);
   return (
-    <td
-      colSpan={colSpan}
-      style={{
-        textAlign: align,
-        padding: '8px 6px',
-        borderBottom: '1px solid var(--border-color, #eee)',
-      }}
-    >
-      {children}
-    </td>
+    <section className="stellog-card">
+      <div className="stellog-overview-card-head">
+        <h2>Status codes</h2>
+        <span>Click a group</span>
+      </div>
+      <div className="stellog-status-list">
+        {total === 0 && <p className="stellog-empty">No API requests in this range.</p>}
+        {GROUPS.map(group => {
+          const codes = statuses
+            .filter(status => status.statusCode >= group.min && status.statusCode <= group.max)
+            .sort((left, right) => left.statusCode - right.statusCode);
+          const requests = codes.reduce((sum, status) => sum + status.requests, 0);
+          const share = total ? requests / total : 0;
+          const expanded = open === group.id;
+          return (
+            <div key={group.id}>
+              <button
+                type="button"
+                className="stellog-status"
+                aria-expanded={expanded}
+                onClick={() => setOpen(expanded ? null : group.id)}
+              >
+                <span>{group.label}</span>
+                <i className="stellog-status-track">
+                  <b style={{ width: `${Math.max(share * 100, share > 0 ? 1.5 : 0)}%`, background: group.color }} />
+                </i>
+                <em>{total ? formatRate(share) : '—'}</em>
+              </button>
+              {expanded && (
+                <div className="stellog-status-codes">
+                  {codes.length === 0 && <p>No responses in this group.</p>}
+                  {codes.map(status => (
+                    <div key={status.statusCode} className="stellog-status stellog-status-code">
+                      <span>{status.statusCode}</span>
+                      <i className="stellog-status-track">
+                        <b
+                          style={{
+                            width: `${Math.max(status.share * 100, status.share > 0 ? 1.5 : 0)}%`,
+                            background: group.color,
+                          }}
+                        />
+                      </i>
+                      <em>{formatRate(status.share)}</em>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
-function chartSeries(series: Array<{ x: string; y: number }>, unit: 'hour' | 'day') {
-  if (unit === 'day') return series;
-  return series.map(point => ({ x: localHourStamp(point.x), y: point.y }));
+function MetricsShimmer() {
+  return (
+    <div className="stellog-overview" aria-hidden="true">
+      <div className="stellog-cards">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="stellog-shimmer stellog-stat-shimmer" />
+        ))}
+      </div>
+      <div className="stellog-shimmer" style={{ height: 320 }} />
+    </div>
+  );
 }
 
-function localHourStamp(iso: string) {
-  const date = new Date(iso);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:00:00Z`;
+function errorShare(data: TenantMetrics) {
+  if (!data.requests) return 0;
+  const errors = data.statuses
+    .filter(status => status.statusCode >= 400)
+    .reduce((sum, status) => sum + status.requests, 0);
+  return errors / data.requests;
 }
 
-function formatLatency(ms: number | null, capped: boolean) {
-  if (capped) return '> 10s';
-  if (ms === null) return '—';
-  if (ms >= 1000) return `${Math.round(ms / 100) / 10}s`;
-  return `${Math.round(ms)} ms`;
+function requestTrend(current: number, previous: number | undefined) {
+  if (previous == null) return null;
+  if (previous === 0) return current > 0 ? 'new' : null;
+  return formatTrend((current - previous) / previous, current, previous);
+}
+
+function pointTrend(current: number, previous: number, suffix: string) {
+  const delta = Math.round((current - previous) * 10) / 10;
+  if (delta === 0) return null;
+  return `${delta > 0 ? '+' : ''}${delta} ${suffix}`;
+}
+
+function latencyTrend(current: number | null, previous: number | null | undefined) {
+  if (current == null || previous == null) return null;
+  const delta = Math.round(current - previous);
+  if (delta === 0) return null;
+  return `${delta > 0 ? '+' : ''}${delta} ms`;
+}
+
+function routeParts(route: string) {
+  const match = /^(GET|POST|PUT|PATCH|DELETE)\s+(\S+)$/.exec(route);
+  if (match) return { method: match[1] ?? 'GET', path: match[2] ?? route };
+  return { method: 'GET', path: route };
 }

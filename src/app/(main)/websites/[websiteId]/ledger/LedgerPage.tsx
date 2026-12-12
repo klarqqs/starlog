@@ -1,6 +1,6 @@
 'use client';
 
-import { Column, DataColumn, DataTable, Row, Text } from '@umami/react-zen';
+import { Column, DataColumn, DataTable, Text } from '@umami/react-zen';
 import { type ReactNode, useEffect, useState } from 'react';
 import { WebsiteControls } from '@/app/(main)/websites/[websiteId]/WebsiteControls';
 import { AssetLabel } from '@/components/common/AssetLabel';
@@ -8,7 +8,6 @@ import { DateDistance } from '@/components/common/DateDistance';
 import { EmptyCard } from '@/components/common/EmptyPlaceholder';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { Pager } from '@/components/common/Pager';
-import { Panel } from '@/components/common/Panel';
 import { useApi, useDateParameters } from '@/components/hooks';
 import { MetricCard } from '@/components/metrics/MetricCard';
 import { MetricsBar } from '@/components/metrics/MetricsBar';
@@ -40,6 +39,7 @@ export function LedgerReports({
   summary = 'full',
   limit,
   header,
+  columns = 'full',
 }: {
   websiteId?: string;
   startAt?: number;
@@ -49,6 +49,8 @@ export function LedgerReports({
   /** When set, show only this many newest rows and no pager. */
   limit?: number;
   header?: ReactNode;
+  /** Overview keeps activity, asset, transaction, and when. */
+  columns?: 'full' | 'activity';
 }) {
   const { get, useQuery } = useApi();
   const { startAt: rangeStart, endAt: rangeEnd } = useDateParameters();
@@ -75,25 +77,9 @@ export function LedgerReports({
     ? rows.slice(0, limit)
     : rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
-  return (
-    <Column gap="5">
-      {!isLoading && summary === 'ledger' && (
-        <div className="stellog-ledger-stats">
-          <LedgerStat label="Trustlines" value={count(rows, 'trustline_added')} />
-          <LedgerStat label="Received" value={count(rows, 'tx_received')} />
-          <LedgerStat label="Sent" value={count(rows, 'tx_sent')} />
-        </div>
-      )}
-      {!isLoading && summary === 'full' && (
-        <MetricsBar>
-          <MetricCard label="Wallets" value={count(rows, 'wallet_created')} />
-          <MetricCard label="Trustlines" value={count(rows, 'trustline_added')} />
-          <MetricCard label="Received" value={count(rows, 'tx_received')} />
-          <MetricCard label="Sent" value={count(rows, 'tx_sent')} />
-        </MetricsBar>
-      )}
-      <Panel title={header ? undefined : 'Ledger'}>
-        {header}
+  const table = (
+    <>
+      {header}
         <LoadingPanel
           data={rows}
           isLoading={isLoading}
@@ -104,19 +90,23 @@ export function LedgerReports({
           )}
         >
           <div style={{ overflowX: 'auto' }}>
-            <DataTable data={pageRows} style={{ minWidth: 920 }}>
+            <DataTable data={pageRows} style={{ minWidth: columns === 'activity' ? 640 : 920 }}>
               <DataColumn id="title" label="Activity" width="minmax(160px, 1.4fr)" style={oneLine}>
-                {(row: LedgerRow) => row.title}
+                {(row: LedgerRow) => <span>{row.title}</span>}
               </DataColumn>
-              <DataColumn id="network" label="Network" width="minmax(100px, 0.8fr)" style={oneLine}>
-                {(row: LedgerRow) => networkLabel(row.network)}
-              </DataColumn>
+              {columns === 'full' && (
+                <DataColumn id="network" label="Network" width="minmax(100px, 0.8fr)" style={oneLine}>
+                  {(row: LedgerRow) => networkLabel(row.network)}
+                </DataColumn>
+              )}
               <DataColumn id="asset" label="Asset" width="minmax(100px, 0.7fr)" style={oneLine}>
                 {(row: LedgerRow) => <AssetLabel asset={row.asset} />}
               </DataColumn>
-              <DataColumn id="success" label="Result" width="minmax(100px, 0.7fr)" style={oneLine}>
-                {(row: LedgerRow) => resultLabel(row.success)}
-              </DataColumn>
+              {columns === 'full' && (
+                <DataColumn id="success" label="Result" width="minmax(100px, 0.7fr)" style={oneLine}>
+                  {(row: LedgerRow) => resultLabel(row.success)}
+                </DataColumn>
+              )}
               <DataColumn
                 id="hash"
                 label="Transaction"
@@ -137,17 +127,41 @@ export function LedgerReports({
             </DataTable>
           </div>
           {!limit && rows.length > PAGE_SIZE && (
-            <Row marginTop="4">
+            <div className="stellog-card-foot">
               <Pager
                 page={currentPage}
                 pageSize={PAGE_SIZE}
                 count={rows.length}
                 onPageChange={setPage}
               />
-            </Row>
+            </div>
           )}
         </LoadingPanel>
-      </Panel>
+    </>
+  );
+
+  return (
+    <Column gap="5">
+      {!isLoading && summary === 'ledger' && (
+        <div className="stellog-ledger-stats">
+          <LedgerStat label="Trustlines" value={count(rows, 'trustline_added')} />
+          <LedgerStat label="Received" value={count(rows, 'tx_received')} />
+          <LedgerStat label="Sent" value={count(rows, 'tx_sent')} />
+        </div>
+      )}
+      {!isLoading && summary === 'full' && (
+        <MetricsBar>
+          <MetricCard label="Wallets" value={count(rows, 'wallet_created')} />
+          <MetricCard label="Trustlines" value={count(rows, 'trustline_added')} />
+          <MetricCard label="Received" value={count(rows, 'tx_received')} />
+          <MetricCard label="Sent" value={count(rows, 'tx_sent')} />
+        </MetricsBar>
+      )}
+      {columns === 'activity' ? (
+        <section className="stellog-card">{table}</section>
+      ) : (
+        <section className="stellog-card">{table}</section>
+      )}
     </Column>
   );
 }
@@ -182,7 +196,7 @@ function HashLink({ row }: { row: LedgerRow }) {
   const label = `${row.hash.slice(0, 8)}…${row.hash.slice(-6)}`;
   if (!row.url) return <Text>{label}</Text>;
   return (
-    <a href={row.url} target="_blank" rel="noreferrer">
+    <a className="stellog-mono" href={row.url} target="_blank" rel="noreferrer">
       {label}
     </a>
   );

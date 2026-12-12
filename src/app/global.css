@@ -2,7 +2,7 @@
   --stellog-font: "X-VF", "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --stellog-font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --stellog-sidebar: #101010;
-  --stellog-chrome: #141414;
+  --stellog-chrome: #101010;
   --stellog-pane: #191919;
   --stellog-elevated: #1f1f1f;
   --stellog-text: #f5f5f5;
@@ -37,6 +37,7 @@
   --zen-fg-muted: color-mix(in srgb, var(--stellog-text) 65%, transparent);
   --zen-border: color-mix(in srgb, #fff 8%, transparent);
   --zen-border-muted: color-mix(in srgb, #fff 6%, transparent);
+  --stellog-border: var(--zen-border);
   --zen-primary: var(--stellog-accent);
   --zen-primary-fg: #101010;
   --zen-status-success: var(--stellog-success);
@@ -47,7 +48,7 @@
 
 [data-theme="light"] {
   --stellog-sidebar: #f5f5f5;
-  --stellog-chrome: #fcfcfc;
+  --stellog-chrome: #f5f5f5;
   --stellog-pane: #fff;
   --stellog-elevated: #fff;
   --stellog-text: #1c1c1c;
@@ -62,6 +63,7 @@
   --zen-fg-muted: color-mix(in srgb, #1c1c1c 62%, transparent);
   --zen-border: color-mix(in srgb, #1c1c1c 12%, transparent);
   --zen-border-muted: color-mix(in srgb, #1c1c1c 8%, transparent);
+  --stellog-border: var(--zen-border);
   --zen-primary: #0b6dd3;
   --zen-primary-fg: #fff;
   color-scheme: light;
@@ -104,6 +106,22 @@ body {
 
 html[style*="padding-right"] {
   padding-right: 0 !important;
+}
+
+/* The date select keeps its raw value, such as 24hour, in a companion input. */
+[data-slot='select'] > input {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
 }
 
 /* Fix autofill background color to match theme */
@@ -204,6 +222,42 @@ select:is(:-webkit-autofill, :autofill):focus {
   padding: 32px 32px 64px;
 }
 
+.stellog-website {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  --zen-radius: var(--stellog-radius-card);
+  --zen-surface: var(--stellog-pane);
+  --zen-font-family: var(--stellog-font);
+  background: var(--stellog-chrome);
+  color: var(--stellog-text);
+  font-family: var(--stellog-font);
+}
+
+.stellog-website :where(h1, h2, h3, p, span, button, a, th, td, li) {
+  font-family: var(--stellog-font);
+}
+
+.stellog-website .bg-surface {
+  background-color: var(--stellog-pane);
+}
+
+.stellog-website .bg-surface.border.border-edge {
+  border: 0;
+  border-radius: var(--stellog-radius-card);
+}
+
+.stellog-page a,
+.stellog-overview-page a,
+.stellog-projects-page a,
+.stellog-settings a,
+.stellog-ads a,
+.stellog-nav-link,
+.stellog-nav-link:hover,
+.stellog-nav-link:focus {
+  text-decoration: none;
+}
+
 .stellog-app h1,
 .stellog-app h2,
 .stellog-app h3 {
@@ -217,24 +271,761 @@ select:is(:-webkit-autofill, :autofill):focus {
   }
 }
 
-.stellog-app .stellog-rail {
-  margin: 0 !important;
-  border-radius: 0 !important;
-  border-top: 0 !important;
-  border-bottom: 0 !important;
-  border-left: 0 !important;
-  background: var(--stellog-sidebar) !important;
+.stellog-shell {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  height: 100vh;
+  min-height: 0;
+  background: var(--stellog-chrome);
+  color: var(--stellog-text);
 }
 
-.stellog-app .stellog-nav-link {
-  display: block;
-  border-radius: 10px;
+.stellog-main {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.stellog-mobile-bar,
+.stellog-scrim {
+  display: none;
+}
+
+.stellog-rail {
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  min-height: 0;
+  padding: 12px;
+  border-right: 1px solid var(--stellog-border);
+  background: var(--stellog-sidebar);
+  color: var(--stellog-text);
+}
+
+.stellog-rail.is-collapsed {
+  width: 64px;
+}
+
+.stellog-rail-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  margin-bottom: 8px;
+}
+
+.stellog-rail-identity {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.stellog-mark,
+.stellog-project-avatar,
+.stellog-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: color-mix(in srgb, #fff 8%, transparent);
+  color: var(--stellog-text);
+  font-weight: 560;
+  line-height: 1;
+}
+
+.stellog-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.stellog-rail-logo {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  line-height: 0;
   color: inherit;
   text-decoration: none;
 }
 
-.stellog-app .stellog-nav-link.is-selected {
-  background: color-mix(in oklab, var(--zen-fg) 8%, transparent);
+.stellog-rail-wordmark {
+  display: block;
+  height: 28px;
+  width: auto;
+}
+
+html[data-theme='light'] .stellog-rail-wordmark {
+  filter: brightness(0);
+}
+
+.stellog-rail-glyph {
+  display: none;
+  width: 26px;
+  height: 26px;
+}
+
+.stellog-rail.is-collapsed .stellog-rail-wordmark {
+  display: none;
+}
+
+.stellog-rail.is-collapsed .stellog-rail-glyph {
+  display: block;
+}
+
+.stellog-rail-copy,
+.stellog-rail-user-copy,
+.stellog-project-id .stellog-nav-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.stellog-rail-copy strong,
+.stellog-rail-user-copy strong,
+.stellog-project-id strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stellog-rail-copy em,
+.stellog-rail-user-copy em,
+.stellog-project-id em {
+  overflow: hidden;
+  color: var(--zen-fg-muted);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stellog-rail-copy {
+  flex: 1;
+}
+
+.stellog-rail-role {
+  flex: none;
+  color: var(--zen-fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.stellog-rail.is-collapsed .stellog-rail-role {
+  display: none;
+}
+
+.stellog-rail.is-collapsed .stellog-rail-identity {
+  align-items: center;
+}
+
+.stellog-rail-collapse {
+  margin-left: auto;
+}
+
+.stellog-rail-collapse,
+.stellog-menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--zen-fg-muted);
+  cursor: pointer;
+}
+
+.stellog-rail-collapse:hover,
+.stellog-menu:hover,
+.stellog-rail-user:hover {
+  background: color-mix(in srgb, #fff 5%, transparent);
+}
+
+.stellog-rail-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.stellog-nav-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stellog-nav-label {
+  margin: 12px 8px 0;
+  color: var(--zen-fg-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.stellog-app .stellog-nav-link,
+.stellog-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 450;
+  text-decoration: none;
+}
+
+.stellog-nav-link svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.stellog-nav-link:hover {
+  background: color-mix(in srgb, #fff 4%, transparent);
+}
+
+.stellog-app .stellog-nav-link.is-selected,
+.stellog-nav-link.is-selected {
+  background: color-mix(in srgb, #fff 8%, transparent);
+  font-weight: 500;
+}
+
+.stellog-nav-link:focus-visible,
+.stellog-rail-user:focus-visible,
+.stellog-rail-menu a:focus-visible,
+.stellog-rail-menu button:focus-visible {
+  outline: 1px solid color-mix(in srgb, #fff 35%, transparent);
+  outline-offset: 1px;
+}
+
+.stellog-project-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 8px;
+  padding: 4px 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.stellog-project-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.stellog-project-id strong {
+  font-size: 13px;
+}
+
+.stellog-rail-foot {
+  position: relative;
+  flex: none;
+  margin-top: 8px;
+}
+
+.stellog-rail-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stellog-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  object-fit: cover;
+  font-size: 11px;
+}
+
+.stellog-rail-user-copy {
+  flex: 1;
+}
+
+.stellog-chevron {
+  flex: none;
+  color: var(--zen-fg-muted);
+}
+
+.stellog-rail-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--stellog-border);
+  border-radius: 12px;
+  background: #1a1a1a;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+.stellog-rail-menu a,
+.stellog-rail-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.stellog-rail-menu a:hover,
+.stellog-rail-menu button:hover {
+  background: color-mix(in srgb, #fff 6%, transparent);
+}
+
+.stellog-rail.is-collapsed .stellog-rail-copy,
+.stellog-rail.is-collapsed .stellog-rail-user-copy,
+.stellog-rail.is-collapsed .stellog-chevron,
+.stellog-rail.is-collapsed .stellog-nav-label,
+.stellog-rail.is-collapsed .stellog-project-id .stellog-nav-text {
+  display: none;
+}
+
+.stellog-rail.is-collapsed .stellog-rail-brand,
+.stellog-rail.is-collapsed .stellog-nav-link,
+.stellog-rail.is-collapsed .stellog-rail-user,
+.stellog-rail.is-collapsed .stellog-project-id {
+  justify-content: center;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.stellog-rail.is-collapsed .stellog-nav-link:hover::after,
+.stellog-rail.is-collapsed .stellog-rail-user:hover::after,
+.stellog-rail.is-collapsed .stellog-project-id:hover::after {
+  content: attr(data-label);
+  position: absolute;
+  left: calc(100% + 8px);
+  z-index: 6;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #1c1c1c;
+  color: var(--stellog-text);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.stellog-rail.is-collapsed .stellog-nav-link,
+.stellog-rail.is-collapsed .stellog-rail-user,
+.stellog-rail.is-collapsed .stellog-project-id {
+  position: relative;
+}
+
+.stellog-blocked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 60vh;
+  text-align: center;
+}
+
+.stellog-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+  max-width: 720px;
+}
+
+.stellog-settings-head h1,
+.stellog-events-head h1,
+.stellog-setup-head h1,
+.stellog-api-head h1,
+.stellog-project-head h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 525;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+
+.stellog-settings-head p,
+.stellog-events-head p,
+.stellog-setup-head p,
+.stellog-api-head p,
+.stellog-project-head p {
+  margin: 8px 0 0;
+  color: var(--zen-fg-muted);
+  font-size: 13px;
+  font-weight: 425;
+  line-height: 1.45;
+}
+
+.stellog-settings-card {
+  padding: 0;
+}
+
+.stellog-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 68px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--stellog-border);
+}
+
+.stellog-settings-card > .stellog-settings-row:first-child,
+.stellog-settings-card > :first-child {
+  border-top: 0;
+}
+
+.stellog-settings-row h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.stellog-settings-row p {
+  margin: 2px 0 0;
+  color: var(--zen-fg-muted);
+  font-size: 13px;
+}
+
+.stellog-settings-input,
+.stellog-settings-select {
+  flex: none;
+  width: 210px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--stellog-border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+
+.stellog-settings-select {
+  width: auto;
+  min-width: 160px;
+  height: 28px;
+  border-radius: 999px;
+}
+
+.stellog-settings-input:focus,
+.stellog-settings-select:focus {
+  outline: none;
+  border-color: color-mix(in srgb, #fff 32%, transparent);
+}
+
+.stellog-settings-photo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stellog-settings-photo .stellog-avatar,
+.stellog-photo {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+.stellog-settings-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--zen-fg-muted);
+  font-size: 13px;
+}
+
+.stellog-settings-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+}
+
+.stellog-settings-table {
+  padding: 4px 18px 16px;
+}
+
+.stellog-savebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--stellog-border);
+  border-radius: var(--stellog-radius-card);
+  background: var(--zen-surface);
+  font-size: 14px;
+}
+
+.stellog-savebar > span:last-child {
+  display: flex;
+  gap: 8px;
+}
+
+.stellog-pill.is-primary {
+  border-color: #fff;
+  background: #fff;
+  color: #141414;
+}
+
+.stellog-settings-error {
+  margin: 8px 0 0;
+  color: #ff8d8d;
+  font-size: 13px;
+}
+
+.stellog-ads {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+}
+
+.stellog-realtime > .stellog-events-head,
+.stellog-events > .stellog-events-head,
+.stellog-ads > .stellog-settings-head {
+  margin-top: 10px;
+}
+
+.stellog-ads > .stellog-settings-head {
+  margin-bottom: 16px;
+}
+
+.stellog-ads-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.stellog-ads-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 108px;
+}
+
+.stellog-ads-mark,
+.stellog-ads-logo {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  color: var(--stellog-text);
+}
+
+.stellog-ads-mark {
+  border-radius: 10px;
+  background: color-mix(in srgb, #fff 8%, transparent);
+  font-size: 14px;
+  font-weight: 560;
+  line-height: 1;
+}
+
+.stellog-ads-logo {
+  border-radius: 10px;
+  background: #fff;
+}
+
+.stellog-ads-logo-x {
+  background: transparent;
+  color: var(--stellog-text);
+}
+
+.stellog-ads-logo svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.stellog-ads-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.stellog-ads-copy h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 560;
+  line-height: 1.3;
+}
+
+.stellog-ads-copy p,
+.stellog-ads-next p {
+  margin: 4px 0 0;
+  color: var(--zen-fg-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.stellog-ads-card .stellog-pill {
+  flex: none;
+}
+
+.stellog-ads .stellog-settings-card {
+  overflow: hidden;
+  border-radius: var(--stellog-radius-card);
+}
+
+.stellog-ads-next {
+  width: 100%;
+  margin-top: 0;
+  justify-content: flex-start;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--stellog-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stellog-ads-next > span:last-child {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.stellog-ads-next:first-child {
+  border-top: 0;
+}
+
+.stellog-ads-next:hover {
+  background: color-mix(in srgb, #fff 3%, transparent);
+}
+
+.stellog-ads-next .stellog-ads-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+@media (max-width: 800px) {
+  .stellog-ads-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stellog-wallet-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #fff 8%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stellog-wallet-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.stellog-wallet-row strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.stellog-wallet-row em {
+  color: var(--zen-fg-muted);
+  font-style: normal;
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .stellog-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stellog-mobile-bar {
+    display: flex;
+    padding: 12px 16px 0;
+  }
+
+  .stellog-rail {
+    position: fixed;
+    z-index: 30;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 240px;
+    transform: translateX(-105%);
+    transition: transform 0.2s ease;
+  }
+
+  .stellog-rail.is-open {
+    transform: none;
+  }
+
+  .stellog-scrim {
+    display: block;
+    position: fixed;
+    z-index: 20;
+    inset: 0;
+    border: 0;
+    background: rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+  }
+}
+
+@media (max-width: 720px) {
+  .stellog-settings-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .stellog-settings-input,
+  .stellog-settings-select {
+    width: 100%;
+  }
 }
 
 .stellog-demo {
@@ -258,19 +1049,28 @@ select:is(:-webkit-autofill, :autofill):focus {
 }
 
 .stellog-card {
-  border: 1px solid var(--zen-border);
+  border: 0;
   border-radius: var(--stellog-radius-card);
   background: var(--zen-surface);
-  padding: 16px 18px;
+  padding: 16px 18px 20px;
 }
 
-.stellog-card span {
+.stellog-main .bg-surface.border.border-edge.rounded-\[var\(--zen-radius\)\] {
+  border: 0;
+}
+
+.stellog-card.stellog-settings-card {
+  padding: 0;
+}
+
+.stellog-metric > span,
+.stellog-metric span {
   display: block;
   color: var(--zen-fg-muted);
   font-size: 13px;
 }
 
-.stellog-card strong {
+.stellog-metric strong {
   display: block;
   margin-top: 8px;
   font-size: 28px;
@@ -289,8 +1089,9 @@ select:is(:-webkit-autofill, :autofill):focus {
 
 .stellog-chart-card h2 {
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 560;
+  line-height: 1.3;
 }
 
 .stellog-chart-card p {
@@ -320,11 +1121,16 @@ select:is(:-webkit-autofill, :autofill):focus {
   stroke: #9ece6a;
 }
 
+.stellog-chart-card header,
+.stellog-chart-card > h2 {
+  margin-bottom: 20px;
+}
+
 .stellog-chart-card svg {
   display: block;
   width: 100%;
-  height: 168px;
-  margin-top: 12px;
+  height: 280px;
+  margin-top: 0;
 }
 
 .stellog-chart-card path {
@@ -394,6 +1200,10 @@ select:is(:-webkit-autofill, :autofill):focus {
   font-size: 14px;
   line-height: 1;
   cursor: pointer;
+}
+
+.stellog-compare-chip {
+  padding-left: 4px;
 }
 
 .stellog-compare-search {
@@ -537,14 +1347,15 @@ select:is(:-webkit-autofill, :autofill):focus {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 20px;
   flex-wrap: wrap;
 }
 
 .stellog-compare-head h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 560;
+  line-height: 1.3;
 }
 
 .stellog-compare-metrics {
@@ -715,6 +1526,203 @@ select:is(:-webkit-autofill, :autofill):focus {
   border-radius: 999px;
 }
 
+.stellog-auth-logo {
+  display: block;
+  height: 28px;
+  width: auto;
+}
+
+html[data-theme='light'] .stellog-auth-logo,
+html[data-theme='light'] .stellog-rail-wordmark {
+  filter: brightness(0);
+}
+
+.stellog-auth {
+  --stellog-auth-blue: #2f6fed;
+  --stellog-auth-blue-hover: #245ed4;
+}
+
+html[data-theme='light'] .stellog-auth {
+  --stellog-auth-blue: #0b6dd3;
+  --stellog-auth-blue-hover: #0857ab;
+}
+
+.stellog-auth [data-slot='label'],
+.stellog-auth label {
+  color: var(--stellog-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.stellog-auth [data-slot='input'],
+.stellog-auth [data-slot='input-group'] {
+  background: var(--stellog-elevated);
+  border-color: transparent;
+  border-radius: var(--stellog-radius-control);
+  color: var(--stellog-text);
+  min-height: 44px;
+  box-shadow: none;
+}
+
+html[data-theme='light'] .stellog-auth [data-slot='input'],
+html[data-theme='light'] .stellog-auth [data-slot='input-group'] {
+  border-color: var(--stellog-border);
+}
+
+.stellog-auth [data-slot='input']::placeholder,
+.stellog-auth [data-slot='input-group-control']::placeholder {
+  color: var(--zen-fg-muted);
+}
+
+.stellog-auth [data-slot='input-group-control'],
+.stellog-auth [data-slot='input-group-control']:focus {
+  background: transparent;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.stellog-auth [data-slot='input']:focus {
+  border-color: var(--stellog-auth-blue);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--stellog-auth-blue) 35%, transparent);
+}
+
+.stellog-auth [data-slot='input-group'] [data-slot='input'] {
+  min-height: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.stellog-auth [data-slot='input-group']:focus-within {
+  border-color: var(--stellog-auth-blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--stellog-auth-blue) 35%, transparent);
+}
+
+.stellog-auth [data-slot='input-group']:focus-within [data-slot='input'] {
+  box-shadow: none;
+}
+
+.stellog-auth [data-slot='input-group-button'] {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  color: var(--zen-fg-muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.stellog-auth [data-slot='input-group-button']:hover {
+  color: var(--stellog-text);
+  background: transparent;
+}
+
+.stellog-auth [data-slot='input-group-button'] svg {
+  width: 18px;
+  height: 18px;
+}
+
+.stellog-auth button[data-variant='primary'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  background-color: var(--stellog-auth-blue);
+  color: #fff;
+  border-color: transparent;
+  font-weight: 650;
+}
+
+.stellog-auth button[data-variant='primary']:hover {
+  background-color: var(--stellog-auth-blue-hover);
+  color: #fff;
+}
+
+.stellog-auth-link {
+  color: var(--stellog-auth-blue, #2f6fed);
+  font-weight: 650;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+.stellog-auth-link:hover {
+  color: var(--stellog-auth-blue-hover, #245ed4);
+  text-decoration: underline;
+}
+
+.stellog-auth button.stellog-auth-link {
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--stellog-auth-blue);
+  font-weight: 650;
+}
+
+.stellog-auth button.stellog-auth-link:hover {
+  background: transparent;
+  color: var(--stellog-auth-blue-hover, #245ed4);
+  text-decoration: underline;
+}
+
+.stellog-auth-quiet {
+  color: var(--zen-fg-muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.stellog-auth-note {
+  color: var(--zen-fg-muted);
+  text-align: center;
+}
+
+.stellog-auth-or {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  margin: 4px 0;
+  color: var(--zen-fg-muted);
+  font-size: 13px;
+}
+
+.stellog-auth-or::before,
+.stellog-auth-or::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  max-width: 72px;
+  background: color-mix(in srgb, var(--stellog-text) 18%, transparent);
+}
+
+.stellog-auth button.stellog-auth-wallet {
+  flex: 1 1 0;
+  min-height: 44px;
+  font-weight: 650;
+  background: transparent;
+  color: var(--stellog-text);
+  border: 1px solid color-mix(in srgb, var(--stellog-text) 22%, transparent);
+}
+
+.stellog-auth button.stellog-auth-wallet:hover {
+  background: color-mix(in srgb, var(--stellog-text) 8%, transparent);
+  color: var(--stellog-text);
+}
+
+.stellog-app button.stellog-ads-next {
+  border-radius: 0;
+}
+
+.stellog-projects-page {
+  width: 100%;
+  max-width: 100%;
+}
+
 .stellog-projects-toolbar {
   display: flex;
   align-items: center;
@@ -724,19 +1732,106 @@ select:is(:-webkit-autofill, :autofill):focus {
 
 .stellog-projects-search {
   flex: 1 1 16rem;
-  max-width: 20rem;
+  max-width: 280px;
   min-width: 12rem;
+}
+
+.stellog-projects-search input {
+  height: 36px;
+  border-radius: 999px;
+  background: transparent;
 }
 
 .stellog-projects-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   margin-left: auto;
 }
 
+.stellog-projects-card {
+  padding: 16px;
+}
+
+.stellog-projects-card .stellog-table {
+  table-layout: fixed;
+}
+
+.stellog-projects-card .stellog-table th:nth-child(1) {
+  width: 24%;
+}
+
+.stellog-projects-card .stellog-table th:nth-child(2),
+.stellog-projects-card .stellog-table th:nth-child(4),
+.stellog-projects-card .stellog-table th:nth-child(5) {
+  width: 14%;
+}
+
+.stellog-projects-card .stellog-table th:nth-child(3) {
+  width: 16%;
+}
+
+.stellog-projects-card .stellog-table th:nth-child(6) {
+  width: 18%;
+}
+
+.stellog-projects-card .stellog-table th,
+.stellog-projects-card .stellog-table td {
+  vertical-align: middle;
+}
+
+.stellog-projects-card .stellog-table th .stellog-sort {
+  width: 100%;
+  justify-content: flex-end;
+}
+
+.stellog-projects-card .stellog-table th:first-child .stellog-sort {
+  justify-content: flex-start;
+}
+
+.stellog-projects-card .stellog-table td {
+  height: 48px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.stellog-projects-card .stellog-shimmer-list {
+  gap: 8px;
+}
+
+.stellog-projects-card .stellog-shimmer-list .stellog-shimmer {
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--stellog-text) 6%, var(--stellog-pane)) 25%,
+    color-mix(in srgb, var(--stellog-text) 11%, var(--stellog-pane)) 37%,
+    color-mix(in srgb, var(--stellog-text) 6%, var(--stellog-pane)) 63%
+  );
+  background-size: 400% 100%;
+}
+
+.stellog-projects-card .stellog-shimmer-list .stellog-shimmer-head {
+  height: 14px;
+  width: 34%;
+  border-radius: 999px;
+}
+
 .stellog-projects-table {
-  margin-top: 20px;
+  margin-top: 0;
+  overflow-x: auto;
+}
+
+.stellog-projects-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  color: var(--zen-fg-muted);
+  font-size: 12px;
 }
 
 .stellog-table th button.stellog-sort {
@@ -778,10 +1873,20 @@ select:is(:-webkit-autofill, :autofill):focus {
   object-fit: contain;
 }
 
-.stellog-project-mark-table,
+.stellog-project-mark-table {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: transparent;
+  overflow: hidden;
+}
+
 .stellog-project-mark-table img {
-  width: 16px;
-  height: 16px;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: transparent;
+  border-radius: 0;
 }
 
 .stellog-project-initial {
@@ -790,7 +1895,283 @@ select:is(:-webkit-autofill, :autofill):focus {
   font-weight: 600;
 }
 
+html[data-theme='light'] .stellog-project-initial {
+  color: #141414;
+}
+
+.stellog-project-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.stellog-project-head {
+  margin-bottom: 22px;
+}
+
+.stellog-api-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.stellog-api-head {
+  margin-bottom: 22px;
+}
+
+.stellog-api-host {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  color: var(--zen-fg-muted);
+  font-size: 13px;
+  font-weight: 425;
+  line-height: 1.45;
+}
+
+.stellog-api-host i {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #3dd68c;
+}
+
+.stellog-api-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.9fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.stellog-api-split > .stellog-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stellog-api-scroll {
+  overflow-x: auto;
+}
+
+.stellog-card .stellog-route {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--stellog-text);
+  font-size: 14px;
+}
+
+.stellog-method {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--zen-fg) 10%, transparent);
+  color: var(--zen-fg-muted);
+  font-family: var(--stellog-font);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.stellog-method.write {
+  color: #d7c4a1;
+}
+
+.stellog-path {
+  font-family: var(--stellog-font-mono);
+  font-size: 13px;
+  font-weight: 450;
+}
+
+.stellog-api-routes td {
+  height: 48px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.stellog-api-routes td:first-child {
+  font-variant-numeric: normal;
+}
+
+.stellog-status-list {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 1;
+}
+
+.stellog-status {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stellog-status-code {
+  cursor: default;
+  min-height: 24px;
+  color: var(--zen-fg-muted);
+}
+
+.stellog-card .stellog-status span,
+.stellog-card .stellog-status em {
+  display: block;
+  color: var(--stellog-text);
+  font-size: 13px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.stellog-card .stellog-status-code span,
+.stellog-card .stellog-status-code em {
+  color: var(--zen-fg-muted);
+}
+
+.stellog-status-track {
+  display: block;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--zen-fg) 10%, transparent);
+  overflow: hidden;
+}
+
+.stellog-status-track b {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.stellog-status-codes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 4px 12px;
+}
+
+.stellog-project-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--zen-fg) 8%, transparent);
+  color: var(--stellog-text);
+  font-size: 14px;
+  font-weight: 560;
+  overflow: hidden;
+}
+
+.stellog-project-letter img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  border-radius: 0;
+}
+
+.stellog-mono {
+  font-family: var(--stellog-font-mono);
+  font-size: 13px;
+}
+
+.stellog-audience-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.stellog-segment-sm button {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.stellog-share-shimmer {
+  height: 148px;
+}
+
+.stellog-map-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 360px;
+}
+
+.stellog-map-card > h2 {
+  flex: none;
+}
+
+.stellog-map-frame {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.stellog-map-frame svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.stellog-card > h2 {
+  margin: 0 0 20px;
+  font-size: 18px;
+  font-weight: 560;
+  line-height: 1.3;
+}
+
+.stellog-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 8px;
+  color: #3dd68c;
+  font-size: 12px;
+  font-weight: 560;
+}
+
+.stellog-live i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #3dd68c;
+}
+
+.stellog-trend-up {
+  color: #3dd68c;
+}
+
+.stellog-trend-down {
+  color: #f87171;
+}
+
+.stellog-trend-flat {
+  color: var(--zen-fg-muted);
+}
+
 .stellog-project-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
   font-weight: 560;
   line-height: 1.2;
 }
@@ -808,16 +2189,32 @@ select:is(:-webkit-autofill, :autofill):focus {
   background: color-mix(in srgb, var(--zen-fg) 5%, transparent);
 }
 
-.stellog-trend {
-  display: inline-flex;
+.stellog-projects-card .stellog-trend {
+  display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 10px;
+  height: 48px;
 }
 
 .stellog-spark {
   display: block;
   flex: 0 0 auto;
+  color: var(--zen-fg-muted);
+}
+
+@media (max-width: 720px) {
+  .stellog-projects-search {
+    max-width: none;
+  }
+
+  .stellog-projects-actions {
+    margin-left: 0;
+  }
+
+  .stellog-projects-foot {
+    flex-wrap: wrap;
+  }
 }
 
 .stellog-boot {
@@ -842,8 +2239,13 @@ select:is(:-webkit-autofill, :autofill):focus {
     grid-template-columns: 1fr 1fr;
   }
 
-  .stellog-audience {
+  .stellog-audience,
+  .stellog-api-split {
     grid-template-columns: 1fr;
+  }
+
+  .stellog-api-head {
+    flex-direction: column;
   }
 
   .stellog-boot {
@@ -857,8 +2259,12 @@ select:is(:-webkit-autofill, :autofill):focus {
 
 .stellog-overview-page {
   width: 100%;
-  max-width: 1100px;
-  margin-inline: auto;
+  max-width: 100%;
+}
+
+.stellog-overview-plot {
+  position: relative;
+  height: 280px;
 }
 
 .stellog-metric p {
@@ -920,8 +2326,29 @@ select:is(:-webkit-autofill, :autofill):focus {
 .stellog-chart-card h2,
 .stellog-table-card h2 {
   margin: 0;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 18px;
+  font-weight: 560;
+  line-height: 1.3;
+}
+
+.stellog-table-card .stellog-table td {
+  height: 48px;
+  padding-top: 0;
+  padding-bottom: 0;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+.stellog-table-card .stellog-table td:first-child {
+  font-variant-numeric: normal;
+}
+
+.stellog-table-card .stellog-trend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  height: 48px;
 }
 
 .stellog-share-list {
@@ -1017,7 +2444,7 @@ select:is(:-webkit-autofill, :autofill):focus {
 
 .stellog-overview-card {
   background: var(--zen-surface);
-  border: 1px solid var(--zen-border);
+  border: 0;
   border-radius: var(--stellog-radius-card);
   padding: 16px 18px;
 }
@@ -1081,6 +2508,13 @@ select:is(:-webkit-autofill, :autofill):focus {
   font-size: 16px;
 }
 
+.stellog-metric strong.stellog-stat-empty {
+  margin-top: 8px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--zen-fg-muted);
+}
+
 .stellog-stat-detail {
   margin-top: 8px;
 }
@@ -1103,7 +2537,11 @@ select:is(:-webkit-autofill, :autofill):focus {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 20px;
+}
+
+.stellog-card-foot {
+  margin-top: 12px;
 }
 
 .stellog-fleet-head {
@@ -1112,8 +2550,9 @@ select:is(:-webkit-autofill, :autofill):focus {
 
 .stellog-overview-card-head h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 560;
+  line-height: 1.3;
 }
 
 .stellog-overview-link {
@@ -1261,6 +2700,478 @@ html[data-theme='light'] .stellog-overview .stellog-grain button[aria-pressed='t
   .stellog-overview-split,
   .stellog-ledger-stats {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+.stellog-setup-head {
+  margin-bottom: 22px;
+}
+
+.stellog-setup-note {
+  margin: 6px 0 0;
+  color: var(--zen-fg-muted);
+  font-size: 13px;
+}
+
+.stellog-setup-card > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--stellog-border);
+}
+
+.stellog-setup-card > header + .stellog-setup-row,
+.stellog-setup-card > header + .stellog-setup-block > .stellog-setup-row:first-child {
+  border-top: 0;
+}
+
+.stellog-setup-card > header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 560;
+  line-height: 1.3;
+}
+
+.stellog-setup-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--stellog-border);
+}
+
+.stellog-setup-block + .stellog-setup-block {
+  margin-top: 4px;
+  border-top: 1px solid var(--stellog-border);
+}
+
+.stellog-setup-row h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.stellog-setup-row p {
+  margin: 2px 0 0;
+  color: var(--zen-fg-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.stellog-setup-pills,
+.stellog-setup-key-line {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stellog-setup-key {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.stellog-setup-key code {
+  font-family: var(--stellog-font-mono);
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--zen-fg) 6%, transparent);
+}
+
+.stellog-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--stellog-border);
+  background: transparent;
+  color: var(--stellog-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.stellog-pill:hover {
+  background: color-mix(in srgb, var(--zen-fg) 6%, transparent);
+}
+
+.stellog-pill.is-on {
+  background: color-mix(in srgb, #fff 12%, transparent);
+}
+
+.stellog-pill:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.stellog-setup-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--stellog-border);
+  color: #3dd68c;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.stellog-setup-status i {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #3dd68c;
+}
+
+.stellog-setup-status.is-idle {
+  color: var(--zen-fg-muted);
+}
+
+.stellog-code {
+  position: relative;
+  margin: 0 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--stellog-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--zen-fg) 4%, transparent);
+}
+
+.stellog-code pre {
+  margin: 0;
+  padding-right: 84px;
+  font-family: var(--stellog-font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.stellog-code > .stellog-pill {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.stellog-setup-more {
+  border-top: 1px solid var(--stellog-border);
+  margin-top: 4px;
+}
+
+.stellog-setup-more summary {
+  cursor: pointer;
+  padding: 12px 0 2px;
+  color: var(--zen-fg-muted);
+  font-size: 13px;
+}
+
+.stellog-events-head,
+.stellog-page-head {
+  margin-bottom: 22px;
+}
+
+.stellog-overview-page > .stellog-page-head,
+.stellog-projects-page > .stellog-page-head {
+  margin-bottom: 8px;
+  padding-top: 0;
+}
+
+.stellog-events-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.stellog-events h2,
+.stellog-realtime h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 560;
+  line-height: 1.3;
+}
+
+.stellog-events .stellog-metric h2,
+.stellog-realtime .stellog-metric h2 {
+  margin: 0 0 8px;
+  color: var(--stellog-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.stellog-events .stellog-metric strong,
+.stellog-realtime .stellog-metric strong {
+  display: inline;
+  margin-top: 0;
+}
+
+.stellog-events-card-head,
+.stellog-events-chart header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.stellog-events-card-head > span {
+  color: var(--zen-fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.stellog-events-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.stellog-events-code {
+  margin-left: 8px;
+  color: var(--zen-fg-muted);
+  font-family: var(--stellog-font-mono);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.stellog-events-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  color: #3dd68c;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.stellog-events-live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #3dd68c;
+}
+
+.stellog-events-all {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
+.stellog-events-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.stellog-events-plot {
+  position: relative;
+  height: 280px;
+}
+
+.stellog-events-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.stellog-events-table th,
+.stellog-events-table td {
+  text-align: left;
+  font-weight: 500;
+}
+
+.stellog-events-table th:nth-child(4),
+.stellog-events-table td:nth-child(4),
+.stellog-events-table th:nth-child(5),
+.stellog-events-table td:nth-child(5) {
+  text-align: right;
+}
+
+.stellog-events-table a,
+.stellog-events-table td {
+  font-weight: 500;
+}
+
+.stellog-events-table.is-arriving tbody tr:first-child {
+  animation: stellog-event-in 0.45s ease;
+}
+
+@keyframes stellog-event-in {
+  from {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.stellog-realtime-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #3dd68c;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.stellog-realtime-live i {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #3dd68c;
+  animation: stellog-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes stellog-pulse {
+  0%,
+  100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.stellog-realtime-demo {
+  color: var(--zen-fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.stellog-realtime-feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stellog-realtime-feed li {
+  min-height: 44px;
+  border-top: 1px solid var(--stellog-border);
+}
+
+.stellog-realtime-feed a {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.stellog-realtime-feed span {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.stellog-realtime-feed em {
+  margin-left: 8px;
+  color: #3dd68c;
+  font-style: normal;
+  font-size: 12px;
+}
+
+.stellog-realtime-feed time {
+  color: var(--zen-fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.stellog-realtime-feed.is-arriving li:first-child {
+  animation: stellog-event-in 0.45s ease;
+}
+
+.stellog-realtime-icon {
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border: 1px solid var(--stellog-border);
+  border-radius: 8px;
+  color: var(--zen-fg-muted);
+}
+
+.stellog-realtime-quiet {
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+}
+
+.stellog-realtime-quiet p {
+  margin: 0;
+  color: var(--zen-fg-muted);
+  font-size: 14px;
+}
+
+.stellog-realtime-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 360px;
+  overflow: auto;
+}
+
+.stellog-realtime-picker button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+}
+
+.stellog-realtime-picker button.is-on,
+.stellog-realtime-picker button:hover {
+  background: color-mix(in srgb, #fff 8%, transparent);
+}
+
+@media (max-width: 1200px) {
+  .stellog-events .stellog-cards,
+  .stellog-realtime .stellog-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .stellog-events-split,
+  .stellog-events-head,
+  .stellog-realtime .stellog-events-head {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 720px) {
+  .stellog-setup-row {
+    flex-direction: column;
+  }
+
+  .stellog-setup-pills,
+  .stellog-setup-key,
+  .stellog-setup-key-line {
+    justify-content: flex-start;
+    align-items: flex-start;
   }
 }
 

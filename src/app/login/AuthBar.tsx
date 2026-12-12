@@ -1,10 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { Logo } from '@/components/svg';
 
 export const authLinkStyle: CSSProperties = {
-  fontWeight: 700,
-  color: 'inherit',
-  textDecoration: 'none',
+  fontWeight: 650,
 };
 
 export function AuthBar({ action }: { action?: ReactNode }) {
@@ -22,9 +19,8 @@ export function AuthBar({ action }: { action?: ReactNode }) {
         zIndex: 2,
       }}
     >
-      <a href="/" style={{ ...authLinkStyle, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-        <Logo width={22} height={22} />
-        Stellog
+      <a href="/" style={{ ...authLinkStyle, display: 'inline-flex', alignItems: 'center', lineHeight: 0 }}>
+        <img className="stellog-auth-logo" src="/logo.svg" alt="Stellog" />
       </a>
       {action}
     </header>

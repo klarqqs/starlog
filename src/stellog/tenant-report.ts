@@ -16,8 +16,8 @@ const HIST_KEYS: HistKey[] = [
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Longest window the date control can ask for. Last 12 months starts at the first of that month. */
-export const MAX_METRICS_RANGE_MS = 400 * DAY_MS;
+/** All time covers the whole property history. Ten years still rejects a broken timestamp. */
+export const MAX_METRICS_RANGE_MS = 10 * 365 * DAY_MS;
 
 export type MetricGrain = 'hour' | 'day';
 
@@ -48,7 +48,7 @@ export type TenantMetrics = {
   series: Array<{ x: string; y: number }>;
   /** Per-bucket requests, server errors, and p95. The request series stays in `series`. */
   points: Array<{ x: string; requests: number; errors: number; p95: number | null }>;
-  routes: Array<{ route: string; requests: number } & LatencySummary>;
+  routes: Array<{ route: string; requests: number; errors: number } & LatencySummary>;
   statuses: Array<{ statusCode: number; requests: number; share: number }>;
 };
 
@@ -73,7 +73,7 @@ export function summarizeTenantMetrics(
 ): TenantMetrics {
   const series = new Map<string, number>();
   const points = new Map<string, { requests: number; errors: number; hist: Hist }>();
-  const routes = new Map<string, { requests: number; hist: Hist }>();
+  const routes = new Map<string, { requests: number; errors: number; hist: Hist }>();
   const statuses = new Map<number, number>();
   let requests = 0;
   let latency = emptyHist();
@@ -87,12 +87,13 @@ export function summarizeTenantMetrics(
     series.set(bucket, (series.get(bucket) ?? 0) + row.requestCount);
     const point = points.get(bucket) ?? { requests: 0, errors: 0, hist: emptyHist() };
     point.requests += row.requestCount;
-    if (row.statusCode >= 500) point.errors += row.requestCount;
+    if (row.statusCode >= 400) point.errors += row.requestCount;
     point.hist = addHist(point.hist, rowLatency);
     points.set(bucket, point);
 
-    const route = routes.get(row.route) ?? { requests: 0, hist: emptyHist() };
+    const route = routes.get(row.route) ?? { requests: 0, errors: 0, hist: emptyHist() };
     route.requests += row.requestCount;
+    if (row.statusCode >= 400) route.errors += row.requestCount;
     route.hist = addHist(route.hist, rowLatency);
     routes.set(row.route, route);
 
@@ -119,6 +120,7 @@ export function summarizeTenantMetrics(
       .map(([route, value]) => ({
         route,
         requests: value.requests,
+        errors: value.errors,
         ...latencySummary(value.hist),
       }))
       .sort(
