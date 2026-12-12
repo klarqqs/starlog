@@ -206,13 +206,18 @@ html[data-theme='light'] .theme .icon-sun {
   position: relative;
   overflow: hidden;
   margin-top: -64px;
-  background: linear-gradient(180deg, #68b8d7 0%, #ffffff 78%);
+  background: linear-gradient(180deg, #68b8d7 0%, #ffffff 62%, var(--bg) 100%);
   color: #141414;
 }
 
 .sky .wrap {
   position: relative;
   z-index: 1;
+}
+
+.sky canvas {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 280px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 280px), transparent 100%);
 }
 
 .sky .hero h1,
