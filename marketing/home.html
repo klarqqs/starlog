@@ -1,572 +1,324 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#fafafa" />
-    <style>
-      html,
-      body {
-        background: #fafafa;
-        color-scheme: light;
-      }
-      html[data-theme="dark"],
-      html[data-theme="dark"] body {
-        background: #121212;
-        color-scheme: dark;
-      }
-    </style>
-    <title>Stellog: every Stellar project, in one view.</title>
-    <meta
-      name="description"
-      content="Privacy-first web and API analytics for the Stellar ecosystem. Open source."
-    />
-    <link rel="canonical" href="https://stellog.app/" />
-    <!-- TODO: replace with your real domain -->
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
-    <!-- Share previews -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Stellog" />
-    <meta
-      property="og:title"
-      content="Stellog: every Stellar project, in one view."
-    />
-    <meta
-      property="og:description"
-      content="Privacy-first web and API analytics for the Stellar ecosystem. Open source."
-    />
-    <meta property="og:url" content="https://stellog.app/" />
-    <meta property="og:image" content="https://stellog.app/marketing/og.png" />
-    <!-- 1200x630 -->
-    <meta
-      property="og:image:alt"
-      content="Stellog dashboard showing visitors, pageviews, and API requests."
-    />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta
-      name="twitter:title"
-      content="Stellog: every Stellar project, in one view."
-    />
-    <meta
-      name="twitter:description"
-      content="Privacy-first web and API analytics for the Stellar ecosystem. Open source."
-    />
-    <meta name="twitter:image" content="https://stellog.app/marketing/og.png" />
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#fafafa">
+  <style>html,body{background:#fafafa;color-scheme:light}html[data-theme=dark],html[data-theme=dark] body{background:#121212;color-scheme:dark}</style>
+  <title>Stellog: the complete picture of every Stellar project</title>
+  <meta name="description"
+    content="Privacy-first web and API analytics for Stellar projects. Acquisition, behavior, conversion, and API health in one place, with one view for SCF.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script>document.documentElement.setAttribute('data-theme','light')</script>
+  <link rel="stylesheet" href="/site.css">
+</head>
 
-    <script>
-      document.documentElement.setAttribute("data-theme", "light");
-    </script>
-
-    <!-- Self-hosted fonts: no request to Google, so visitor IPs stay with you -->
-    <link
-      rel="preload"
-      href="/fonts/inter-var.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <link
-      rel="preload"
-      href="/fonts/instrument-serif-italic.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <style>
-      @font-face {
-        font-family: "Inter";
-        font-style: normal;
-        font-weight: 400 700;
-        font-display: swap;
-        src: url(/fonts/inter-var.woff2) format("woff2");
-      }
-      @font-face {
-        font-family: "Instrument Serif";
-        font-style: italic;
-        font-weight: 400;
-        font-display: swap;
-        src: url(/fonts/instrument-serif-italic.woff2) format("woff2");
-      }
-      @font-face {
-        font-family: "Instrument Serif";
-        font-style: normal;
-        font-weight: 400;
-        font-display: swap;
-        src: url(/fonts/instrument-serif.woff2) format("woff2");
-      }
-      .skip {
-        position: absolute;
-        left: -9999px;
-        top: 8px;
-        z-index: 100;
-        padding: 8px 14px;
-        border-radius: 8px;
-        background: #fff;
-        color: #000;
-      }
-      .skip:focus {
-        left: 8px;
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        justify-content: center;
-        margin: 0 0 28px;
-      }
-      .snippet-wrap {
-        margin: 8px 0 48px;
-      }
-      .snippet-cap {
-        margin: 0 0 16px;
-        font-size: 13px;
-        opacity: 0.7;
-        text-align: center;
-      }
-      .reel {
-        overflow: hidden;
-        -webkit-mask-image: linear-gradient(
-          90deg,
-          transparent,
-          #000 8%,
-          #000 92%,
-          transparent
-        );
-        mask-image: linear-gradient(
-          90deg,
-          transparent,
-          #000 8%,
-          #000 92%,
-          transparent
-        );
-      }
-      .reel-track {
-        display: flex;
-        width: max-content;
-        animation: reel 36s linear infinite;
-      }
-      .reel:hover .reel-track,
-      .reel:focus-within .reel-track {
-        animation-play-state: paused;
-      }
-      .reel code {
-        display: inline-block;
-        padding: 0 36px;
-        border: 0;
-        background: none;
-        white-space: nowrap;
-        font:
-          13px/1.5 ui-monospace,
-          SFMono-Regular,
-          Menlo,
-          Consolas,
-          monospace;
-        color: var(--fg);
-      }
-      @keyframes reel {
-        from {
-          transform: translateX(0);
-        }
-        to {
-          transform: translateX(-50%);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .reel {
-          mask-image: none;
-          -webkit-mask-image: none;
-          overflow-x: auto;
-        }
-        .reel-track {
-          animation: none;
-        }
-      }
-      .pic img,
-      .shot img {
-        width: 100%;
-        height: auto;
-        display: block;
-      }
-      :focus-visible {
-        outline: 2px solid currentColor;
-        outline-offset: 3px;
-      }
-    </style>
-    <link rel="stylesheet" href="/site.css" />
-  </head>
-
-  <body class="home">
-    <a class="skip" href="#main">Skip to content</a>
-    <header>
-      <div class="wrap">
-        <a class="logo" href="/" aria-label="Stellog home"
-          ><img src="/logo.svg" alt="Stellog" width="112" height="28"
-        /></a>
-        <nav aria-label="Primary">
-          <a href="/#product">Product</a><a href="/#operator">For SCF</a
-          ><a href="/docs">Docs</a><a href="/pricing">Pricing</a>
-        </nav>
-        <a class="btn" href="/login">Log in</a
-        ><a class="btn p" href="/login?mode=register">Enroll your project</a>
+<body>
+  <header>
+    <div class="wrap"><a class="logo" href="/"><img src="/logo.svg" alt="Stellog"></a>
+      <nav><a href="/#product">Product</a><a href="/#operator">For SCF</a><a href="/docs">Docs</a><a
+          href="/pricing">Pricing</a></nav>
+      <a class="btn" href="/login">Log in</a><a class="btn p"
+        href="/login?mode=register">Enroll your project</a>
+    </div>
+  </header>
+  <main>
+    <div class="wrap">
+      <div class="hero">
+        <div class="eyebrow">Open-source web and API analytics for Stellar</div>
+        <h1>The complete picture of every Stellar project</h1>
+        <p class="lead">Understand acquisition, behavior, conversion, and API health in one privacy-first platform. No
+          cookies, no personal data, set up in minutes.</p>
+        <a class="btn p" href="/login?mode=register">Get started for free</a>
+        <figure class="shot"><img src="/marketing/c.png"
+            alt="Stellog overview: visitors, pageviews, API requests, the traffic chart, pages, and sources."></figure>
       </div>
-    </header>
-    <main id="main">
-      <section class="poster">
-        <div class="poster-grid">
-          <div class="poster-copy">
-            <h1>Every<br />Stellar<br />project, in<br />one view.</h1>
-            <p>
-              Privacy-first web and API analytics for the Stellar ecosystem.
-              Open source.
-            </p>
-            <div class="actions">
-              <a class="btn p" href="/login?mode=register">Enroll your project</a>
-              <a class="btn" href="https://stellog-eta.vercel.app/demo">View live demo</a>
-            </div>
-            <p class="poster-note">Ship it in seconds with a single line of code.</p>
-            <code
-              >&lt;script defer src="https://stellog.app/script.js"
-              data-website-id="YOUR_ID"&gt;&lt;/script&gt;</code
-            >
+    </div>
+
+    <section class="trust">
+      <div class="wrap">Built for the Stellar ecosystem
+        <div class="logos">
+          <img src="/images/browser/stellar.png" alt="Stellar">
+          <img src="/images/browser/scf.png" alt="Stellar Community Fund">
+          <img src="/images/browser/freighter.png" alt="Freighter">
+          <img src="/images/browser/xbull.png" alt="xBull">
+        </div>
+      </div>
+    </section>
+
+    <section id="product" class="center">
+      <div class="wrap">
+        <h2>Web and API analytics in one platform.</h2>
+        <p class="lead">Most teams stitch together a traffic tool, a status page, and a product tool. Stellog brings
+          acquisition, behavior, conversion, and API health into one place, without collecting personal data.</p>
+        <div class="grid" style="text-align:left">
+          <div class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 17l6-6 4 4 8-8" />
+                <path d="M15 7h6v6" />
+              </svg></div>
+            <h3>Acquisition</h3>
+            <p>Know which sites and campaigns bring people to your dapp.</p>
           </div>
-          <figure class="poster-shot">
-            <img
-              src="/marketing/landing/hero-board.jpg"
-              width="2000"
-              height="1967"
-              fetchpriority="high"
-              decoding="async"
-              alt="Sample Stellog view: pageviews, visitors, API requests, p95 latency, and a ranking of projects."
-            />
+          <div class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 3l5 16 3-7 7-3z" />
+              </svg></div>
+            <h3>Behavior</h3>
+            <p>Follow what visitors do once they arrive.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 4h18l-7 8v6l-4 2v-8z" />
+              </svg></div>
+            <h3>Conversion and retention</h3>
+            <p>Find where users drop off and who comes back.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12h4l3-8 4 16 3-8h4" />
+              </svg></div>
+            <h3>API health</h3>
+            <p>Requests, error rate, and p95 latency for your endpoints.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="sec">
+      <div class="wrap">
+        <div class="eyebrow">Acquisition</div>
+        <h2>Where your traffic actually comes from</h2>
+        <p class="lead" style="margin-left:0">Channels, referrers, and campaigns attributed end to end, so you see what
+          is working before you spend more.</p>
+        <div class="split">
+          <div>
+            <h3>All your key metrics on one dashboard</h3>
+            <p>Pageviews, visitors, bounce rate, visit duration, and API metrics sit side by side, with a selectable
+              time range.</p>
+            <a class="more" href="/docs#web">Learn how to analyze website traffic →</a>
+          </div>
+          <figure class="pic">
+            <img src="/marketing/a.png" alt="Stellog dashboard showing visitors, views, and API requests.">
           </figure>
         </div>
-      </section>
-
-      <section class="trust">
-        <div class="wrap">
-          Built for the ecosystem—and live on Mainnet.
-          <div class="logos">
-            <img
-              src="/images/browser/stellar.png"
-              alt="Stellar"
-              width="120"
-              height="32"
-              loading="lazy"
-            />
-            <img
-              src="/images/browser/scf.png"
-              alt="Stellar Community Fund"
-              width="120"
-              height="32"
-              loading="lazy"
-            />
-            <img
-              src="/images/browser/freighter.png"
-              alt="Freighter"
-              width="120"
-              height="32"
-              loading="lazy"
-            />
-            <img
-              src="/images/browser/xbull.png"
-              alt="xBull"
-              width="120"
-              height="32"
-              loading="lazy"
-            />
+        <div class="split flip">
+          <figure class="pic">
+            <img src="/marketing/b.png" alt="Stellog dashboard showing visitors, views, and API requests.">
+          </figure>
+          <div>
+            <h3>Locations, devices, and referrers at a glance</h3>
+            <p>See which countries, browsers, and devices your users have, and which sites send you traffic.</p>
+            <a class="more" href="/docs">Explore the dashboard →</a>
           </div>
         </div>
-      </section>
-
-      <section id="product" class="center">
-        <div class="wrap">
-          <div class="eyebrow">How it is built</div>
-          <h2 class="title">The site and the API, <em>in one database</em>.</h2>
-          <p class="lead">
-            A project sees only its own data. An operator ranks every project.
-          </p>
-          <div class="grid" style="text-align: left">
-            <div class="card">
-              <h3>Tracker</h3>
-              <p>Pageviews, referrers, and a per-tab session. The script sets no cookie, and its hash is pinned.</p>
-            </div>
-            <div class="card">
-              <h3>Web collector</h3>
-              <p>The origin is checked and bots are dropped. The IP is truncated before lookup. City and region are not written.</p>
-            </div>
-            <div class="card">
-              <h3>API metrics</h3>
-              <p>OpenTelemetry JSON. Request counts, error counts, and latency. Trace and log bodies are not stored.</p>
-            </div>
-            <div class="card">
-              <h3>PostgreSQL</h3>
-              <p>Web events and API rollups live in one database. Each query is scoped to that account’s teams.</p>
-            </div>
+        <div class="split">
+          <div>
+            <h3>Measure whether your campaigns are working</h3>
+            <p>Compare any time period with UTM parameters and see how each source moves visitors toward your goals.</p>
+            <a class="more" href="/docs#web">Learn how to measure campaigns →</a>
           </div>
+          <figure class="pic">
+            <img src="/marketing/a.png" alt="Stellog dashboard showing visitors, views, and API requests.">
+          </figure>
         </div>
-      </section>
-
-      <section id="features" class="sec">
-        <div class="wrap">
-          <div class="split">
-            <div>
-              <div class="eyebrow">Website</div>
-              <h2 class="title">Visits, <em>without a cookie</em></h2>
-              <p>
-                Pageviews, visitors, referrers, and country. The session salt rotates each UTC day, so one visit does not carry into the next.
-              </p>
-              <a class="more" href="/docs#web">Read the web setup →</a>
-            </div>
-            <figure class="pic">
-              <img src="/marketing/landing/website.png" width="1600" height="1000" loading="lazy" decoding="async" alt="Website metrics: visits, views, bounce rate, visit duration, and visitors by country." />
-            </figure>
-          </div>
-          <div class="split flip">
-            <figure class="pic">
-              <img src="/marketing/landing/api.png" width="1600" height="1000" loading="lazy" decoding="async" alt="API health: requests, error rate, p95 latency, routes, and status codes." />
-            </figure>
-            <div>
-              <div class="eyebrow">API</div>
-              <h2 class="title">Latency for <em>every route</em></h2>
-              <p>
-                Route names are normalized before they are stored. A Stellar address becomes {account}, a contract {contract}, and a hash {hash}. Query strings are dropped.
-              </p>
-              <a class="more" href="/docs#metrics">API reference →</a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="stellar" class="sec center">
-        <div class="wrap">
-          <div class="eyebrow">Stellar</div>
-          <h2 class="title">The public address, <em>never the secret</em>.</h2>
-          <div class="grid" style="text-align: left">
-            <div class="card">
-              <h3>Freighter and xBull</h3>
-              <p>Sign-in is a five-minute challenge. The address must already be linked to an account.</p>
-            </div>
-            <div class="card">
-              <h3>Ledger events</h3>
-              <p>A project reports wallet created, trustline, sent, and received. The hash opens in Stellar Expert.</p>
-            </div>
-            <div class="card">
-              <h3>No secret keys</h3>
-              <p>Stellog does not hold a tenant secret, does not submit the transaction, and does not watch Horizon.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-
-      <section id="operator" class="sec">
-        <div class="wrap">
-          <div class="eyebrow">For SCF</div>
-          <h2 class="title">One screen for <em>every project</em></h2>
-          <div class="split flip">
-            <figure class="pic">
-              <img
-                src="/marketing/landing/events.png"
-                width="1600"
-                height="1000"
-                loading="lazy"
-                decoding="async"
-                alt="Operator view of events across projects: payments, new wallets, and top projects."
-              />
-            </figure>
-            <div>
-              <h3>Across every project</h3>
-              <p>
-                Operators see across projects. A project team sees only its own.
-                Every query is scoped on the server.
-              </p>
-              <a class="btn" href="/operator/login">SCF operator sign in</a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <div class="wrap">
-          <div class="band">
-            <div>
-              <div class="eyebrow">MCP</div>
-              <h2 class="title">
-                Query your analytics from your <em>AI assistant</em>
-              </h2>
-              <p class="lead" style="margin-left: 0">
-                Connect Claude or any MCP client to ask about traffic, events,
-                funnels, and API health in plain language.
-              </p>
-              <a
-                class="btn"
-                href="https://github.com/klarqqs/stellog/tree/main/packages/mcp"
-                >Explore Stellog MCP</a
-              >
-            </div>
-            <div>
-              <div class="q">
-                “How many visitors did my dapp get last week?”
-              </div>
-              <div class="q">“Which endpoint has the highest error rate?”</div>
-              <div class="q">“Where do users drop off before signing?”</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="sec center">
-        <div class="wrap">
-          <div class="dark">
-            <div class="eyebrow">Privacy</div>
-            <h2 class="title">Private <em>by construction</em>.</h2>
-            <p>
-              The tracker sets no cookie. The session salt rotates each UTC day.
-              Location stops at the country. A linked wallet stores the public
-              address only.
-            </p>
-            <div class="grid">
-              <div class="card">
-                <div class="ico">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z" />
-                    <path d="M9 12l2 2 4-4" />
-                  </svg>
-                </div>
-                <h3>No cookies, no consent banner</h3>
-                <p>
-                  The tracker sets no cookie, so a tracked site does not need a
-                  banner for Stellog.
-                </p>
-              </div>
-              <div class="card">
-                <div class="ico">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <rect x="4" y="11" width="16" height="9" rx="2" />
-                    <path d="M8 11V8a4 4 0 018 0v3" />
-                  </svg>
-                </div>
-                <h3>Country, and no further</h3>
-                <p>
-                  The collect path truncates the IP before lookup and does not
-                  write city or region.
-                </p>
-              </div>
-              <div class="card">
-                <div class="ico">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <ellipse cx="12" cy="6" rx="8" ry="3" />
-                    <path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6" />
-                    <path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
-                  </svg>
-                </div>
-                <h3>A new salt each day</h3>
-                <p>
-                  The session salt rotates each UTC day, so one visit does not
-                  carry into the next.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="sec center">
-        <div class="wrap">
-          <div class="eyebrow">Open source</div>
-          <h2 class="title">Built on <em>open software</em></h2>
-          <p class="lead">
-            No proprietary tracker. The script is open source and pinned to an
-            exact version.
-          </p>
-          <div class="stack">
-            <div class="card"><b>OpenTelemetry</b><span>API metrics</span></div>
-            <div class="card"><b>Umami</b><span>Web analytics</span></div>
-            <div class="card"><b>PostgreSQL</b><span>Storage</span></div>
-            <div class="card"><b>Stellar</b><span>Project identity</span></div>
-            <div class="card"><b>Next.js</b><span>Portal and collector</span></div>
-            <div class="card"><b>Caddy</b><span>TLS and routing</span></div>
-            <div class="card"><b>Docker</b><span>One-command deploy</span></div>
-          </div>
-          <p style="margin-top: 24px">
-            <a class="btn" href="/docs">Read the docs</a>
-            <a class="btn" href="https://github.com/klarqqs/stellog/blob/main/docs/architecture.md">Architecture</a>
-            <a class="btn" href="https://github.com/klarqqs/stellog">View the source</a>
-          </p>
-        </div>
-      </section>
-
-      <section class="cta">
-        <div class="wrap">
-          <h2 class="title">Ready to see <em>your traffic</em>?</h2>
-          <div class="actions">
-            <a class="btn p" href="/login?mode=register">Enroll your project</a
-            ><a class="btn" href="https://stellog-eta.vercel.app/demo"
-              >View live demo</a
-            >
-          </div>
-        </div>
-      </section>
-    </main>
-    <footer>
-      <div class="wrap">
-        <div>
-          <a class="logo" href="/" aria-label="Stellog home"
-            ><img
-              src="/logo.svg"
-              alt="Stellog"
-              width="112"
-              height="28"
-              loading="lazy"
-          /></a>
-          <p>
-            Private web and API analytics for Stellar projects. MIT licensed.
-            No cookies on tracked sites.
-          </p>
-        </div>
-        <nav aria-label="Product">
-          <b>Product</b><a href="/#features">Web analytics</a
-          ><a href="/#api">API health</a><a href="/#operator">Operator view</a
-          ><a href="/pricing">Pricing</a>
-        </nav>
-        <nav aria-label="Resources">
-          <b>Resources</b><a href="/docs">Documentation</a
-          ><a href="/docs#metrics">API reference</a
-          ><a href="https://github.com/klarqqs/stellog">GitHub</a>
-        </nav>
-        <nav aria-label="Company">
-          <b>Company</b><a href="/privacy">Privacy</a
-          ><a href="/login">Project sign in</a
-          ><a href="/operator/login">SCF operator sign in</a>
-        </nav>
       </div>
-    </footer>
-    <script src="/theme.js"></script>
-  </body>
+    </section>
+
+    <section class="sec">
+      <div class="wrap">
+        <div class="eyebrow">Behavior</div>
+        <h2>What people do once they arrive</h2>
+        <p class="lead" style="margin-left:0">Events and user journeys show how visitors move through your site, without
+          session replay.</p>
+        <div class="split flip">
+          <figure class="pic">
+            <img src="/marketing/b.png" alt="Stellog dashboard showing visitors, views, and API requests.">
+          </figure>
+          <div>
+            <h3>Track the actions that matter</h3>
+            <p>Count wallet connects, signed transactions, button clicks, and form submissions with one line of code.
+            </p>
+            <a class="more" href="/docs#web">Track events →</a>
+          </div>
+        </div>
+        <div class="split">
+          <div>
+            <h3>Follow the paths people actually take</h3>
+            <p>See the routes users take through your pages and where they exit.</p>
+            <a class="more" href="/docs">Explore journeys →</a>
+          </div>
+          <figure class="pic">
+            <img src="/marketing/a.png" alt="Stellog dashboard showing visitors, views, and API requests.">
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="wrap">
+        <div class="eyebrow">Conversion and retention</div>
+        <h2>Where you lose people, and who comes back</h2>
+        <div class="split flip">
+          <figure class="pic">
+            <img src="/marketing/b.png" alt="Stellog dashboard showing visitors, views, and API requests.">
+          </figure>
+          <div>
+            <h3>See where visitors drop off and why</h3>
+            <p>Build funnels across pages and events to find the step that costs you the most users.</p>
+            <a class="more" href="/docs">Build a funnel →</a>
+          </div>
+        </div>
+        <div class="split">
+          <div>
+            <h3>Measure whether people return</h3>
+            <p>Retention cohorts group visitors by first visit and show how many come back each week.</p>
+            <a class="more" href="/docs">Analyze retention →</a>
+          </div>
+          <figure class="pic">
+            <img src="/marketing/a.png" alt="Stellog dashboard showing visitors, views, and API requests.">
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="api" class="sec">
+      <div class="wrap">
+        <div class="eyebrow">API health</div>
+        <h2>What your endpoints are actually doing</h2>
+        <div class="split">
+          <div>
+            <h3>Connect your traffic to your backend</h3>
+            <p>Track API requests, error rate, and p95 latency next to your web numbers, so a spike in drop-offs can be
+              traced to a failing endpoint.</p>
+            <a class="more" href="/docs#metrics">API reference →</a>
+          </div>
+          <figure class="pic">
+            <img src="/marketing/b.png" alt="Stellog dashboard showing visitors, views, and API requests.">
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="operator" class="sec">
+      <div class="wrap">
+        <div class="eyebrow">For SCF</div>
+        <h2>One screen for every project</h2>
+        <div class="split flip">
+          <figure class="pic">
+            <img src="/marketing/a.png" alt="Stellog dashboard showing visitors, views, and API requests.">
+          </figure>
+          <div>
+            <h3>Operator view across the ecosystem</h3>
+            <p>Operators sign in separately and open the admin view of every website, user, and team. Each project sees
+              only its own data.</p>
+            <a class="btn" href="/operator/login">SCF operator sign in</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="band">
+          <div>
+            <div class="eyebrow">MCP</div>
+            <h2>Query your analytics from your AI assistant</h2>
+            <p class="lead" style="margin-left:0">Connect Claude or any MCP client to ask about traffic, events,
+              funnels, and API health in plain language.</p>
+            <a class="btn" href="https://github.com/klarqqs/stellog/tree/main/packages/mcp">Explore Stellog MCP</a>
+          </div>
+          <div>
+            <div class="q">“How many visitors did my dapp get last week?”</div>
+            <div class="q">“Which endpoint has the highest error rate?”</div>
+            <div class="q">“Where do users drop off before signing?”</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec center">
+      <div class="wrap">
+        <div class="dark">
+          <div class="eyebrow">Privacy</div>
+          <h2>Privacy by default. No cookies, no personal data.</h2>
+          <p>Stellog is built on Umami: it collects only anonymous usage data. A linked wallet stores the public address
+            only.</p>
+          <div class="grid">
+            <div class="card">
+              <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z" />
+                  <path d="M9 12l2 2 4-4" />
+                </svg></div>
+              <h3>No cookies, no consent banner</h3>
+              <p>Nothing is stored on the visitor’s device beyond a per-tab session flag.</p>
+            </div>
+            <div class="card">
+              <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="11" width="16" height="9" rx="2" />
+                  <path d="M8 11V8a4 4 0 018 0v3" />
+                </svg></div>
+              <h3>Strict isolation</h3>
+              <p>Every query runs under one project’s identity.</p>
+            </div>
+            <div class="card">
+              <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <ellipse cx="12" cy="6" rx="8" ry="3" />
+                  <path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6" />
+                  <path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+                </svg></div>
+              <h3>Your data stays yours</h3>
+              <p>Self-host from one repository, or use the shared service.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec center">
+      <div class="wrap">
+        <div class="eyebrow">Open source</div>
+        <h2>Built in the open</h2>
+        <p class="lead">MIT licensed. A fork of Umami 3.5.0. Run it locally with <code>pnpm dev</code>.</p>
+        <div class="nums">
+          <div class="card"><b>MIT</b>Licensed</div>
+          <div class="card"><b>3.5.0</b>Umami base</div>
+          <div class="card"><b>0</b>Cookies</div>
+        </div>
+        <p style="margin-top:24px"><a class="btn" href="/docs">Read the docs</a> <a class="btn"
+            href="https://github.com/klarqqs/stellog">View the source</a></p>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div class="wrap">
+        <h2>Try Stellog now.</h2><a class="btn p" href="/login?mode=register">Get started for free</a>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <div><a class="logo" href="/"><img src="/logo.svg" alt="Stellog"></a>
+        <p>Open-source, privacy-first analytics for Stellar projects. MIT licensed.</p>
+      </div>
+      <div><b>Product</b><a href="/#features">Web analytics</a><a href="/#api">Dashboard</a><a
+          href="/#operator">Operator view</a><a href="/pricing">Pricing</a></div>
+      <div><b>Resources</b><a href="/docs">Documentation</a><a href="/docs#metrics">API reference</a><a
+          href="https://github.com/klarqqs/stellog">GitHub</a></div>
+      <div><b>Company</b><a href="/privacy">Privacy</a><a href="/login">Project sign in</a><a href="/operator/login">SCF
+          operator sign in</a></div>
+    </div>
+  </footer>
+  <script src="/theme.js"></script>
+</body>
+
 </html>
