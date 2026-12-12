@@ -39,6 +39,7 @@ pm2.yml
 .tool-versions
 .claude
 .agents
+/AGENTS.md
 tmpclaude*
 CLAUDE.md
 nul
